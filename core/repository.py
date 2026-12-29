@@ -8,9 +8,12 @@ import re
 import unicodedata
 from pathlib import Path
 
-from core.f4p_engine import Cartao, Cenario, validar_cenario
+from core.f4p_engine import Cartao, Cenario, Posicionamento, validar_cenario
 
 PASTA_PADRAO = Path(__file__).resolve().parent.parent / "scenarios"
+
+
+LIMITE_IMPORTACAO = 2 * 1024 * 1024  # bytes
 
 
 class ErroCenario(Exception):
@@ -23,6 +26,44 @@ def _escrever(caminho: Path, conteudo: str) -> None:
     temporario = caminho.with_suffix(".tmp")
     temporario.write_text(conteudo, encoding="utf-8")
     os.replace(temporario, caminho)
+
+
+def gerar_id(nome: str) -> str:
+    """Converte um nome livre em id de arquivo seguro (vazio se não sobrar nada)."""
+    ascii_ = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")[:80]
+
+
+def _para_json(dados: Cenario) -> str:
+    return json.dumps(dados, ensure_ascii=False, indent=2) + "\n"
+
+
+def ler_importacao(conteudo: bytes) -> Cenario:
+    """Interpreta e valida um arquivo externo, sem gravar nada."""
+    if len(conteudo) > LIMITE_IMPORTACAO:
+        raise ErroCenario("O arquivo passa do limite de 2 MB.")
+    try:
+        dados = json.loads(conteudo.decode("utf-8-sig"))
+        _para_json(dados).encode("utf-8")
+    except UnicodeError:
+        raise ErroCenario("O arquivo não está em UTF-8 válido.") from None
+    except json.JSONDecodeError as erro:
+        raise ErroCenario(
+            f"O arquivo não é um JSON válido (linha {erro.lineno}, coluna {erro.colno})."
+        ) from erro
+    except (ValueError, RecursionError) as erro:
+        raise ErroCenario("O conteúdo do JSON não pôde ser interpretado.") from erro
+    if erros := validar_cenario(dados):
+        raise ErroCenario("O cenário tem problemas:\n\n- " + "\n- ".join(erros))
+    return dados
+
+
+def exportar(dados: Cenario, posicionamento: Posicionamento) -> str:
+    """JSON do cenário com o posicionamento atual dos alunos, pronto para reimportar."""
+    saida = {k: v for k, v in dados.items() if k != "posicionamento_alunos"}
+    if any(posicionamento.values()):
+        saida["posicionamento_alunos"] = posicionamento
+    return _para_json(saida)
 
 
 class Repositorio:
@@ -49,7 +90,7 @@ class Repositorio:
         original = self.originais / destino.name
         if destino.exists() and not original.exists():
             _escrever(original, destino.read_text(encoding="utf-8"))
-        _escrever(destino, json.dumps(dados, ensure_ascii=False, indent=2) + "\n")
+        _escrever(destino, _para_json(dados))
 
     def adicionar_cartao(self, id_cenario: str, cartao: Cartao, nova_pessoa: bool = True) -> int:
         """Acrescenta um cartão, atualiza os respondentes e devolve o id gerado."""
@@ -66,20 +107,25 @@ class Repositorio:
 
     def duplicar(self, id_cenario: str, novo_nome: str) -> str:
         """Cria uma cópia com outro nome e devolve o id dela."""
-        ascii_ = unicodedata.normalize("NFKD", novo_nome).encode("ascii", "ignore").decode()
-        novo_id = re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")[:80]
-        if not novo_id:
-            raise ErroCenario("Informe um nome com letras ou números para a cópia.")
-        if (self.pasta / f"{novo_id}.json").exists():
-            raise ErroCenario(f"Já existe um cenário chamado “{novo_id}”.")
         dados = self.carregar(id_cenario)
         dados["cenario"] = novo_nome.strip()
-        self.salvar(novo_id, dados)
-        # O reset da cópia volta ao momento da duplicação.
-        _escrever(
-            self.originais / f"{novo_id}.json",
-            (self.pasta / f"{novo_id}.json").read_text(encoding="utf-8"),
-        )
+        dados.pop("posicionamento_alunos", None)
+        return self.importar(dados, novo_nome)
+
+    def existe(self, id_cenario: str) -> bool:
+        """Indica se já há um cenário com esse id."""
+        return (self.pasta / f"{id_cenario}.json").exists()
+
+    def importar(self, dados: Cenario, nome: str, sobrescrever: bool = False) -> str:
+        """Grava um cenário com o nome dado, que vira também a versão de reset; devolve o id."""
+        novo_id = gerar_id(nome)
+        if not novo_id:
+            raise ErroCenario("Informe um nome com letras ou números.")
+        if self.existe(novo_id) and not sobrescrever:
+            raise ErroCenario(f"Já existe um cenário chamado “{novo_id}”.")
+        self._validar(dados, novo_id)
+        for pasta in (self.pasta, self.originais):
+            _escrever(pasta / f"{novo_id}.json", _para_json(dados))
         return novo_id
 
     def pode_resetar(self, id_cenario: str) -> bool:

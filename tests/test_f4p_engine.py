@@ -7,7 +7,9 @@ import shutil
 import pytest
 
 from core import f4p_engine as f4p
-from core.repository import PASTA_PADRAO, ErroCenario, Repositorio
+from core.repository import (
+    LIMITE_IMPORTACAO, PASTA_PADRAO, ErroCenario, Repositorio, exportar, ler_importacao,
+)
 
 ORIGINAIS = PASTA_PADRAO / "originais"
 
@@ -27,29 +29,33 @@ def seguradora() -> dict:
     return json.loads((ORIGINAIS / "seguradora.json").read_text(encoding="utf-8"))
 
 
+def resposta(dentro: bool, aderencia: str) -> dict:
+    return {"dentro_publico_alvo": dentro, "aderencia": aderencia}
+
+
 NOVO = {
     "segmento": "Vida", "proposito": "P", "nota": 3,
     "justificativa": "J", "narrativa": "N", "criterios": ["prazo"],
 }
 
 
-@pytest.mark.parametrize("nota,faixa", [
-    (5, f4p.VERDE), (4, f4p.VERDE), (3, f4p.AMARELO), (2, f4p.VERMELHO), (1, f4p.VERMELHO),
+@pytest.mark.parametrize("nota,classe", [
+    (5, f4p.FIT), (4, f4p.FIT), (3, f4p.NEUTRO), (2, f4p.UNFIT), (1, f4p.UNFIT),
 ])
-def test_faixa_da_nota(nota, faixa):
-    assert f4p.faixa_da_nota(nota) == faixa
+def test_classificar_nota(nota, classe):
+    assert f4p.classificar_nota(nota) == classe
 
 
 @pytest.mark.parametrize("nota", [0, 6, 3.5, "4", True, None])
 def test_nota_invalida(nota):
     with pytest.raises(ValueError):
-        f4p.faixa_da_nota(nota)
+        f4p.classificar_nota(nota)
 
 
 def test_box_score_da_seguradora(seguradora):
     score = f4p.box_score(seguradora["cartoes_f4p"])
-    assert score.contagem == {"verde": 7, "amarelo": 4, "vermelho": 9}
-    assert score.percentual == {"verde": 35.0, "amarelo": 20.0, "vermelho": 45.0}
+    assert score.contagem == {"Fit": 7, "Neutro": 4, "Unfit": 9}
+    assert score.percentual == {"Fit": 35.0, "Neutro": 20.0, "Unfit": 45.0}
     assert f4p.taxa_resposta(20, 35) == 57.1
 
 
@@ -58,12 +64,12 @@ def test_percentuais_sempre_somam_100():
         for a in range(8):
             for r in range(8):
                 if v + a + r:
-                    p = f4p.percentuais({"verde": v, "amarelo": a, "vermelho": r})
+                    p = f4p.percentuais({"Fit": v, "Neutro": a, "Unfit": r})
                     assert round(sum(p.values()), 1) == 100.0
 
 
 def test_sem_dados():
-    assert f4p.box_score([]).percentual == dict.fromkeys(f4p.FAIXAS, 0.0)
+    assert f4p.box_score([]).percentual == dict.fromkeys(f4p.CLASSES, 0.0)
     assert f4p.taxa_resposta(0, 0) == 0.0
     with pytest.raises(ValueError):
         f4p.aderencia(f4p.box_score([]))
@@ -71,7 +77,7 @@ def test_sem_dados():
 
 def test_expandido_por_segmento_e_proposito(seguradora):
     linhas = f4p.box_score_expandido(seguradora["cartoes_f4p"])
-    assert linhas[("Educação",)].contagem == {"verde": 1, "amarelo": 0, "vermelho": 9}
+    assert linhas[("Educação",)].contagem == {"Fit": 1, "Neutro": 0, "Unfit": 9}
     assert linhas[("Vida",)].total == 6 and linhas[("Financeiro",)].total == 4
     detalhe = f4p.box_score_expandido(seguradora["cartoes_f4p"], "segmento", "proposito")
     assert len(detalhe) == 20
@@ -79,12 +85,12 @@ def test_expandido_por_segmento_e_proposito(seguradora):
 
 @pytest.mark.parametrize("notas,esperado", [
     ((5, 4, 1), (f4p.SATISFATORIO, False)),
-    ((3, 3, 5), (f4p.NEUTRO, False)),
+    ((3, 3, 5), (f4p.ADERENCIA_NEUTRA, False)),
     ((1, 2, 3), (f4p.INSATISFATORIO, False)),
-    ((5, 1), (f4p.NEUTRO, True)),
-    ((5, 3), (f4p.NEUTRO, True)),
-    ((3, 1), (f4p.NEUTRO, True)),
-    ((5, 3, 1), (f4p.NEUTRO, True)),
+    ((5, 1), (f4p.ADERENCIA_NEUTRA, True)),
+    ((5, 3), (f4p.ADERENCIA_NEUTRA, True)),
+    ((3, 1), (f4p.ADERENCIA_NEUTRA, True)),
+    ((5, 3, 1), (f4p.ADERENCIA_NEUTRA, True)),
 ])
 def test_aderencia_e_empates(notas, esperado):
     assert f4p.aderencia(f4p.box_score(cartoes(*notas))) == esperado
@@ -122,6 +128,9 @@ def test_migracao_preserva_os_dados_de_origem(seguradora):
     lambda d: d["cartoes_f4p"][0].update(criterios=["inexistente"]),
     lambda d: d["cartoes_f4p"][1].update(id=1),
     lambda d: d["cartoes_f4p"].append("texto"),
+    lambda d: d.update(posicionamento_alunos=[]),
+    lambda d: d.update(posicionamento_alunos={"segmentos": {"Pets": resposta(True, f4p.SATISFATORIO)}}),
+    lambda d: d.update(posicionamento_alunos={"segmentos": {"Vida": {"aderencia": "alta"}}}),
 ])
 def test_validacao_recusa_cenario_invalido(seguradora, alterar):
     dados = copy.deepcopy(seguradora)
@@ -171,3 +180,85 @@ def test_json_corrompido_gera_erro_legivel(repo):
     (repo.pasta / "ruim.json").write_text("{", encoding="utf-8")
     with pytest.raises(ErroCenario, match="ruim.json"):
         repo.carregar("ruim")
+
+
+def test_comparacao_acerto_divergencia_e_sem_resposta(seguradora):
+    aluno = {"segmentos": {
+        "Vida": resposta(False, f4p.SATISFATORIO),
+        "Educação": resposta(True, f4p.SATISFATORIO),
+    }}
+    itens = {c.gabarito.rotulo: c for c in f4p.comparar(seguradora, f4p.SEGMENTOS, aluno)}
+    assert itens["Vida"].acertou and not itens["Vida"].explicacoes
+    aderencia, publico = itens["Educação"].explicacoes
+    assert "Unfit (notas 1 e 2): 9 de 10 cards (90,0%)" in aderencia
+    assert "Insatisfatório (-)" in aderencia and "Fora do Público-Alvo" in publico
+    assert not itens["Financeiro"].acertou and itens["Financeiro"].resposta is None
+
+
+def test_comparacao_explica_empate():
+    cenario = {"segmentos": {"A": {"dentro_publico_alvo": True}}, "cartoes_f4p": cartoes(5, 1)}
+    aluno = {"segmentos": {"A": resposta(True, f4p.SATISFATORIO)}}
+    (item,) = f4p.comparar(cenario, f4p.SEGMENTOS, aluno)
+    assert "empate entre Fit e Unfit" in item.explicacoes[0]
+
+
+def test_gabarito_por_card_usa_a_nota_do_card(seguradora):
+    # Card 1: nota 4 em um segmento de maioria Unfit.
+    assert f4p.gabarito(seguradora, f4p.CARTOES)["1"].aderencia == f4p.SATISFATORIO
+    (item, *_) = f4p.comparar(
+        seguradora, f4p.CARTOES, {"cartoes": {"1": resposta(False, f4p.INSATISFATORIO)}}
+    )
+    assert "Fit (notas 4 e 5)" in item.explicacoes[0]
+
+
+def test_exportar_e_reimportar_sem_perdas(repo):
+    repo.adicionar_cartao("seguradora", NOVO)
+    dados = repo.carregar("seguradora")
+    aluno = {"segmentos": {"Vida": resposta(True, f4p.SATISFATORIO)},
+             "cartoes": {"21": resposta(False, f4p.ADERENCIA_NEUTRA)}}
+    lido = ler_importacao(exportar(dados, aluno).encode())
+    assert lido == {**dados, "posicionamento_alunos": aluno}
+    novo_id = repo.importar(lido, "Turma Ção")
+    assert novo_id == "turma-cao" and repo.carregar(novo_id) == lido
+    assert "posicionamento_alunos" not in json.loads(exportar(lido, {}))
+    assert "posicionamento_alunos" not in repo.carregar(repo.duplicar(novo_id, "Outra"))
+
+
+def test_importar_exige_confirmacao_para_sobrescrever(repo):
+    antes = repo.carregar("seguradora")
+    novo = {**antes, "cenario": "Outro"}
+    with pytest.raises(ErroCenario, match="Já existe"):
+        repo.importar(novo, "seguradora")
+    assert repo.carregar("seguradora") == antes
+    repo.importar(novo, "seguradora", sobrescrever=True)
+    repo.resetar("seguradora")
+    assert repo.carregar("seguradora")["cenario"] == "Outro"
+
+
+@pytest.mark.parametrize("conteudo,mensagem", [
+    (b"{", "linha 1"),
+    (b"\xff\xfe", "UTF-8"),
+    (b'{"cenario": "\\ud800"}', "UTF-8"),
+    (b"[]", "objeto JSON"),
+    (b"{}", "segmentos"),
+    (b"[" * 200_000, "interpretado"),
+    (b" " * (LIMITE_IMPORTACAO + 1), "2 MB"),
+])
+def test_importacao_invalida_gera_erro_legivel(conteudo, mensagem):
+    with pytest.raises(ErroCenario, match=mensagem):
+        ler_importacao(conteudo)
+
+
+def test_importacao_aceita_o_json_original_e_bom():
+    origem = (PASTA_PADRAO.parent / "f4p_dados_seguradora.json").read_bytes()
+    assert ler_importacao(b"\xef\xbb\xbf" + origem)["cartoes_f4p"]
+
+
+def test_resumo_da_sessao(seguradora):
+    texto = f4p.resumo_sessao(
+        seguradora, {"segmentos": {"Vida": resposta(False, f4p.SATISFATORIO)}}
+    )
+    assert "Acertos: 1 de 1 respondidos." in texto
+    assert "Descontinuar / Não priorizar" in texto and "sem resposta" in texto
+    assert "por narrativa" not in texto
+    assert "Neutro (nota 3): 4 de 20 (20,0%)" in texto
