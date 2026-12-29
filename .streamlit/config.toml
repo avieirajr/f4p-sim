@@ -1,0 +1,12 @@
+[server]
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+baseFontSize = 18
+
+[client]
+toolbarMode = "viewer"

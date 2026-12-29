@@ -1,0 +1,190 @@
+{
+  "cenario": "Seguradora - Renovação de Apólices (Workshop F4P)",
+  "contexto_estrategia": [
+    "Após o Q1 de 2021, a empresa aprimorou protocolos de sinistros, atingindo 96,2% de pagamentos em até 15 dias (critérios SUSEP).",
+    "A área comercial aplicou o framework F4P durante a renovação de apólices em 2 corretoras parceiras (2 semanas).",
+    "A matriz avalia descontinuar a carteira de seguro educacional em função da queda contínua nas renovações.",
+    "Reunião entre CEO, CIO e Diretor Comercial discute redirecionar investimentos de TI para o que realmente importa para os clientes."
+  ],
+  "metadados_pesquisa": {
+    "pessoas_convidadas": 35,
+    "pessoas_responderam": 20,
+    "propositos_identificados": 3
+  },
+  "segmentos": {
+    "Educação": {
+      "dentro_publico_alvo": false,
+      "descricao": "Seguro educacional voltado à continuidade dos estudos em caso de imprevistos."
+    },
+    "Vida": {
+      "dentro_publico_alvo": false,
+      "descricao": "Seguro de vida para proteção financeira da família e beneficiários."
+    },
+    "Financeiro": {
+      "dentro_publico_alvo": false,
+      "descricao": "Proteção financeira e cobertura patrimonial associada às apólices."
+    }
+  },
+  "cartoes_f4p": [
+    {
+      "id": 1,
+      "segmento": "Educação",
+      "proposito": "Garantir a escola dos filhos",
+      "nota": 4,
+      "justificativa": "Atendeu bem na renovação, mas processo ainda é burocrático.",
+      "narrativa": "Cliente de longa data renovou com ressalvas."
+    },
+    {
+      "id": 2,
+      "segmento": "Educação",
+      "proposito": "Cobrir mensalidade em emergência",
+      "nota": 2,
+      "justificativa": "Cobertura não cobre todos os custos escolares esperados.",
+      "narrativa": "Avaliando migrar para outra seguradora."
+    },
+    {
+      "id": 3,
+      "segmento": "Vida",
+      "proposito": "Proteger a família em caso de falecimento",
+      "nota": 5,
+      "justificativa": "Pagamento rápido e atendimento humanizado no sinistro.",
+      "narrativa": "Recomendou o seguro para colegas de trabalho."
+    },
+    {
+      "id": 4,
+      "segmento": "Financeiro",
+      "proposito": "Manter estabilidade financeira familiar",
+      "nota": 3,
+      "justificativa": "Cobertura razoável, mas preço acima da média do mercado.",
+      "narrativa": "Cliente neutro, aberto a propostas concorrentes."
+    },
+    {
+      "id": 5,
+      "segmento": "Educação",
+      "proposito": "Pagar faculdade dos filhos",
+      "nota": 1,
+      "justificativa": "Não entendi as cláusulas de carência na hora de usar.",
+      "narrativa": "Muito insatisfeito; pediu cancelamento."
+    },
+    {
+      "id": 6,
+      "segmento": "Vida",
+      "proposito": "Segurança financeira para dependentes",
+      "nota": 4,
+      "justificativa": "Bom suporte da corretora e apólice clara.",
+      "narrativa": "Satisfeito com o atendimento prestado."
+    },
+    {
+      "id": 7,
+      "segmento": "Vida",
+      "proposito": "Tranquilidade para os filhos",
+      "nota": 5,
+      "justificativa": "Processo de sinistro concluído dentro do prazo de 15 dias.",
+      "narrativa": "Destacou a agilidade como diferencial."
+    },
+    {
+      "id": 8,
+      "segmento": "Educação",
+      "proposito": "Continuar estudos sem endividamento",
+      "nota": 2,
+      "justificativa": "Demora no retorno sobre dúvidas de renovação.",
+      "narrativa": "Considera o serviço inadequado ao propósito."
+    },
+    {
+      "id": 9,
+      "segmento": "Financeiro",
+      "proposito": "Proteção contra imprevistos econômicos",
+      "nota": 3,
+      "justificativa": "Entrega o básico prometido, sem diferenciais.",
+      "narrativa": "Renovou por comodidade."
+    },
+    {
+      "id": 10,
+      "segmento": "Educação",
+      "proposito": "Garantir formação básica dos filhos",
+      "nota": 2,
+      "justificativa": "Reajuste anual muito alto frente aos benefícios.",
+      "narrativa": "Questionou a continuidade da apólice."
+    },
+    {
+      "id": 11,
+      "segmento": "Educação",
+      "proposito": "Segurança educacional familiar",
+      "nota": 1,
+      "justificativa": "Dificuldade em acionar a cobertura de material didático.",
+      "narrativa": "Experiência frustrante no atendimento."
+    },
+    {
+      "id": 12,
+      "segmento": "Educação",
+      "proposito": "Cobrir cursos técnicos",
+      "nota": 2,
+      "justificativa": "Restrições de cobertura não ficaram claras na venda.",
+      "narrativa": "Promotor virou detrator após tentativa de uso."
+    },
+    {
+      "id": 13,
+      "segmento": "Vida",
+      "proposito": "Proteção integral de renda",
+      "nota": 5,
+      "justificativa": "Excelente clareza e rapidez no suporte digital.",
+      "narrativa": "Renovou sem hesitar."
+    },
+    {
+      "id": 14,
+      "segmento": "Financeiro",
+      "proposito": "Reserva de proteção patrimonial",
+      "nota": 3,
+      "justificativa": "Funcional, mas aplicativo precisa de melhorias.",
+      "narrativa": "Aguardando novidades prometidas pela empresa."
+    },
+    {
+      "id": 15,
+      "segmento": "Educação",
+      "proposito": "Apoio financeiro escolar",
+      "nota": 1,
+      "justificativa": "Atendimento impessoal e prazos não cumpridos.",
+      "narrativa": "Não recomenda o seguro educacional."
+    },
+    {
+      "id": 16,
+      "segmento": "Vida",
+      "proposito": "Garantir bem-estar da família",
+      "nota": 4,
+      "justificativa": "Atende bem às necessidades atuais.",
+      "narrativa": "Cliente satisfeito com o custo-benefício."
+    },
+    {
+      "id": 17,
+      "segmento": "Educação",
+      "proposito": "Cobertura de mensalidades atrasadas",
+      "nota": 2,
+      "justificativa": "Burocracia excessiva para comprovação.",
+      "narrativa": "Reclamou da falta de flexibilidade."
+    },
+    {
+      "id": 18,
+      "segmento": "Vida",
+      "proposito": "Amparo familiar imediato",
+      "nota": 5,
+      "justificativa": "Melhor experiência entre as seguradoras que já usei.",
+      "narrativa": "Alta fidelidade ao produto."
+    },
+    {
+      "id": 19,
+      "segmento": "Financeiro",
+      "proposito": "Mitigar riscos financeiros pessoais",
+      "nota": 3,
+      "justificativa": "Atendimento adequado, mas sem personalização.",
+      "narrativa": "Avaliação mediana."
+    },
+    {
+      "id": 20,
+      "segmento": "Educação",
+      "proposito": "Segurança escolar dos filhos",
+      "nota": 1,
+      "justificativa": "Produto não resolve o problema real em momentos críticos.",
+      "narrativa": "Decidiu encerrar o contrato."
+    }
+  ]
+}

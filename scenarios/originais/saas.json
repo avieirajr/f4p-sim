@@ -1,0 +1,185 @@
+{
+  "cenario": "SaaS - Gestão de Projetos (exemplo fictício)",
+  "contexto_estrategia": [
+    "Meta do ano: reduzir o cancelamento mensal de 4% para 2,5%.",
+    "KPI principal: equipes ativas por semana.",
+    "Dilema executivo: investir em recursos para grandes empresas ou simplificar o produto para equipes pequenas."
+  ],
+  "metadados_pesquisa": {
+    "pessoas_convidadas": 25,
+    "pessoas_responderam": 12,
+    "propositos_identificados": 4
+  },
+  "segmentos": {
+    "Equipes pequenas": {
+      "dentro_publico_alvo": true,
+      "descricao": "Times de até 10 pessoas que organizam o trabalho do dia a dia."
+    },
+    "Agências": {
+      "dentro_publico_alvo": true,
+      "descricao": "Agências que acompanham projetos de vários clientes."
+    },
+    "Grandes empresas": {
+      "dentro_publico_alvo": true,
+      "descricao": "Áreas corporativas com exigências de auditoria e integração."
+    },
+    "Estudantes": {
+      "dentro_publico_alvo": false,
+      "descricao": "Uso gratuito para trabalhos acadêmicos."
+    }
+  },
+  "criterios_produto": [
+    {
+      "id": "usabilidade",
+      "nome": "Usabilidade",
+      "hipotese": "Uma equipe nova consegue começar sem treinamento."
+    },
+    {
+      "id": "custo",
+      "nome": "Custo",
+      "hipotese": "O preço por usuário cabe no orçamento de equipes pequenas."
+    },
+    {
+      "id": "integracao",
+      "nome": "Integração",
+      "hipotese": "Conectar-se às ferramentas existentes é decisivo para grandes empresas."
+    }
+  ],
+  "cartoes_f4p": [
+    {
+      "id": 1,
+      "segmento": "Equipes pequenas",
+      "proposito": "Organizar o trabalho da semana",
+      "nota": 5,
+      "justificativa": "Montamos o quadro em minutos.",
+      "narrativa": "Adotou com toda a equipe.",
+      "criterios": [
+        "usabilidade"
+      ]
+    },
+    {
+      "id": 2,
+      "segmento": "Equipes pequenas",
+      "proposito": "Organizar o trabalho da semana",
+      "nota": 4,
+      "justificativa": "Simples, com bom preço para o nosso tamanho.",
+      "narrativa": "Renovou o plano anual.",
+      "criterios": [
+        "usabilidade",
+        "custo"
+      ]
+    },
+    {
+      "id": 3,
+      "segmento": "Equipes pequenas",
+      "proposito": "Organizar o trabalho da semana",
+      "nota": 3,
+      "justificativa": "Cumpre o básico, mas o custo subiu.",
+      "narrativa": "Compara alternativas gratuitas.",
+      "criterios": [
+        "custo"
+      ]
+    },
+    {
+      "id": 4,
+      "segmento": "Agências",
+      "proposito": "Dar visibilidade aos clientes",
+      "nota": 4,
+      "justificativa": "O cliente entende o painel sem explicação.",
+      "narrativa": "Usa em reuniões de status.",
+      "criterios": [
+        "usabilidade"
+      ]
+    },
+    {
+      "id": 5,
+      "segmento": "Agências",
+      "proposito": "Dar visibilidade aos clientes",
+      "nota": 2,
+      "justificativa": "Pagar por convidado inviabiliza o acesso dos clientes.",
+      "narrativa": "Voltou a enviar planilhas.",
+      "criterios": [
+        "custo"
+      ]
+    },
+    {
+      "id": 6,
+      "segmento": "Agências",
+      "proposito": "Dar visibilidade aos clientes",
+      "nota": 3,
+      "justificativa": "Funciona, mas falta personalizar a visão do cliente.",
+      "narrativa": "Mantém o uso parcial.",
+      "criterios": [
+        "usabilidade"
+      ]
+    },
+    {
+      "id": 7,
+      "segmento": "Grandes empresas",
+      "proposito": "Cumprir exigências de auditoria",
+      "nota": 1,
+      "justificativa": "Não integra com o nosso login corporativo.",
+      "narrativa": "Reprovado pela segurança.",
+      "criterios": [
+        "integracao"
+      ]
+    },
+    {
+      "id": 8,
+      "segmento": "Grandes empresas",
+      "proposito": "Cumprir exigências de auditoria",
+      "nota": 2,
+      "justificativa": "Exportar os registros exige trabalho manual.",
+      "narrativa": "Mantém outra ferramenta em paralelo.",
+      "criterios": [
+        "integracao",
+        "usabilidade"
+      ]
+    },
+    {
+      "id": 9,
+      "segmento": "Grandes empresas",
+      "proposito": "Cumprir exigências de auditoria",
+      "nota": 3,
+      "justificativa": "Os registros existem, mas são limitados.",
+      "narrativa": "Aguarda melhorias.",
+      "criterios": [
+        "integracao"
+      ]
+    },
+    {
+      "id": 10,
+      "segmento": "Estudantes",
+      "proposito": "Entregar trabalhos em grupo",
+      "nota": 5,
+      "justificativa": "Gratuito e fácil de usar no celular.",
+      "narrativa": "Indicou para a turma.",
+      "criterios": [
+        "usabilidade",
+        "custo"
+      ]
+    },
+    {
+      "id": 11,
+      "segmento": "Estudantes",
+      "proposito": "Entregar trabalhos em grupo",
+      "nota": 4,
+      "justificativa": "Todos sabem o que fazer até a entrega.",
+      "narrativa": "Usa em todas as disciplinas.",
+      "criterios": [
+        "usabilidade"
+      ]
+    },
+    {
+      "id": 12,
+      "segmento": "Estudantes",
+      "proposito": "Entregar trabalhos em grupo",
+      "nota": 5,
+      "justificativa": "Não pagamos nada pelo que precisamos.",
+      "narrativa": "Pretende levar para o estágio.",
+      "criterios": [
+        "custo"
+      ]
+    }
+  ]
+}
