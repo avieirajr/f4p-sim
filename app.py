@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 from html import escape
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import streamlit as st
 
 from core import f4p_engine as f4p
-from core.repository import ErroCenario, Repositorio
+from core.repository import PASTA_PADRAO, ErroCenario, Repositorio
+
+ONLINE = os.environ.get("F4P_ONLINE") == "1"
 
 ROTULOS = {
     f4p.VERDE: "● Adequado (5 e 4)",
@@ -240,10 +246,23 @@ def aba_comparar(repo: Repositorio, ids: list[str]) -> None:
         st.dataframe(linhas, hide_index=True)
 
 
+def abrir_repositorio() -> Repositorio:
+    """Pasta local ou, no modo online, uma cópia temporária exclusiva da sessão."""
+    if not ONLINE:
+        return Repositorio()
+    if "pasta" not in st.session_state:
+        pasta = TemporaryDirectory(prefix="f4p-")
+        shutil.copytree(PASTA_PADRAO, pasta.name, dirs_exist_ok=True)
+        st.session_state["pasta"] = pasta
+    return Repositorio(Path(st.session_state["pasta"].name))
+
+
 def barra_lateral(repo: Repositorio, ids: list[str]) -> str:
     """Escolha, duplicação e reset do cenário; devolve o id escolhido."""
     with st.sidebar:
         st.title("Simulador F4P")
+        if ONLINE:
+            st.caption("Versão online: suas alterações são só suas e somem ao recarregar a página.")
         if "ir_para" in st.session_state:
             st.session_state["cenario"] = st.session_state.pop("ir_para")
         elif "cenario" not in st.session_state and "seguradora" in ids:
@@ -273,7 +292,7 @@ def barra_lateral(repo: Repositorio, ids: list[str]) -> str:
 def main() -> None:
     """Monta a página."""
     st.set_page_config(page_title="Simulador F4P", page_icon="🎯", layout="wide")
-    repo = Repositorio()
+    repo = abrir_repositorio()
     ids = repo.listar()
     if not ids:
         st.error("Nenhum cenário encontrado na pasta scenarios/.")

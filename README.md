@@ -26,6 +26,10 @@ Abre em <http://localhost:8501>, acessível só no próprio computador.
 python -m pytest
 ```
 
+## Versão online (Vercel)
+
+O `Dockerfile.vercel` publica o app a cada push na `main`. Online, cada visitante usa uma cópia temporária dos cenários, que some ao recarregar a página ou quando o servidor reinicia. Para guardar os cartões da turma, rode localmente.
+
 ## Antes da aula
 
 Na barra lateral, use **Duplicar cenário** para trabalhar em uma cópia, ou **Resetar cenário** para voltar à versão original. O reset de uma cópia volta ao momento em que ela foi criada.
