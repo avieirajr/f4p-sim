@@ -1,0 +1,326 @@
+{
+  "cenario": "RH Integrado (KSD) - Simulação Expandida (36 respostas)",
+  "contexto_estrategia": [
+    "Ambiente de RH com maturidade nível 2 (coordenação entre serviços): 5 Features compartilhadas entre H2R, G&G e Change Management.",
+    "Meta de eficiência e autosserviço: ganhos estimados de 3 FTE (Onboarding e Avaliação), 25% de acesso em Férias, 35% em Desligamento e R$ 60.000 evitados em acertos retroativos de salário.",
+    "A Feature 'Padronização de Avaliação de Desempenho' já foi entregue e serve como referência de adoção pelos gestores.",
+    "A Feature 'Autosserviço de Desligamento Ético' ainda está em refinamento (+35% de acesso), enquanto 'Automação de Mudanças de Cargo e Salário' aguarda puxada no Backlog."
+  ],
+  "metadados_pesquisa": {
+    "pessoas_convidadas": 45,
+    "pessoas_responderam": 36,
+    "propositos_identificados": 5
+  },
+  "segmentos": {
+    "Onboarding Digital": {
+      "dentro_publico_alvo": true,
+      "descricao": "Feature A — Admissão sem papel nem digitação repetida, com ganho de 2 FTE e integração entre H2R, G&G e Change Management."
+    },
+    "Portal de Férias": {
+      "dentro_publico_alvo": true,
+      "descricao": "Feature B — Autosserviço de férias e ausências via portal e WhatsApp (meta de +25% de acesso)."
+    },
+    "Cargo e Salário": {
+      "dentro_publico_alvo": true,
+      "descricao": "Feature C — Automação de mudanças salariais e promoções para evitar R$ 60.000 em acertos retroativos."
+    },
+    "Desligamento Ético": {
+      "dentro_publico_alvo": false,
+      "descricao": "Feature D — Autosserviço de desligamento em refinamento (+35% de acesso), com foco em privacidade e segurança de acessos."
+    },
+    "Avaliação de Desempenho": {
+      "dentro_publico_alvo": true,
+      "descricao": "Feature E — Modelo único de avaliação já entregue (ganho de 1 FTE na consolidação)."
+    }
+  },
+  "cartoes_f4p": [
+    {
+      "id": 1,
+      "segmento": "Onboarding Digital",
+      "proposito": "Preencher dados de admissão sem levar papéis no primeiro dia",
+      "nota": 5,
+      "justificativa": "Formulário no portal elimina a papelada presencial.",
+      "narrativa": "Novo colaborador elogiou a facilidade de enviar tudo antes da data de início."
+    },
+    {
+      "id": 2,
+      "segmento": "Onboarding Digital",
+      "proposito": "Preparar a chegada do novo colaborador com checklist",
+      "nota": 4,
+      "justificativa": "Checklist do gestor organiza bem o primeiro dia.",
+      "narrativa": "Gestor sentiu segurança ao receber a lista pronta do que preparar."
+    },
+    {
+      "id": 3,
+      "segmento": "Onboarding Digital",
+      "proposito": "Corrigir documentos vencidos ou ilegíveis antes da admissão",
+      "nota": 4,
+      "justificativa": "Validação automática atende diretamente à dor do RH.",
+      "narrativa": "Analista de RH aprovou o direcionamento, aguardando entrada em produção via CAB."
+    },
+    {
+      "id": 4,
+      "segmento": "Onboarding Digital",
+      "proposito": "Receber a agenda da primeira semana antes de começar",
+      "nota": 5,
+      "justificativa": "Clareza sobre onde ir e com quem falar logo na entrada.",
+      "narrativa": "Recém-contratado disse que se sentiu acolhido desde o primeiro dia."
+    },
+    {
+      "id": 5,
+      "segmento": "Onboarding Digital",
+      "proposito": "Evitar mensagens repetidas de boas-vindas",
+      "nota": 4,
+      "justificativa": "Plano de comunicação do Change Management reduziu ruído.",
+      "narrativa": "Equipe de RH parou de disparar e-mails duplicados."
+    },
+    {
+      "id": 6,
+      "segmento": "Onboarding Digital",
+      "proposito": "Escolher benefícios já no cadastro inicial",
+      "nota": 3,
+      "justificativa": "Integração de benefícios está em teste e ainda gera dúvidas pontuais.",
+      "narrativa": "Colaborador achou funcional, mas ainda depende de retorno do RH."
+    },
+    {
+      "id": 7,
+      "segmento": "Onboarding Digital",
+      "proposito": "Aprovar o fluxo completo de admissão sem retrabalho",
+      "nota": 4,
+      "justificativa": "Aprovação no CAB garante segurança na entrada em produção.",
+      "narrativa": "Líder técnico considerou o fluxo maduro para expansão."
+    },
+    {
+      "id": 8,
+      "segmento": "Onboarding Digital",
+      "proposito": "Coletar feedback dos recém-admitidos rapidamente",
+      "nota": 2,
+      "justificativa": "Pesquisa de satisfação ainda está em preparação e não é disparada no prazo.",
+      "narrativa": "RH sente falta do retorno estruturado após a primeira semana."
+    },
+    {
+      "id": 9,
+      "segmento": "Portal de Férias",
+      "proposito": "Ver saldo atualizado e planejar férias sem abrir chamado",
+      "nota": 3,
+      "justificativa": "Cálculo automático ainda em preparação; hoje exige chamado manual.",
+      "narrativa": "Colaborador vê potencial, mas percebe valor parcial."
+    },
+    {
+      "id": 10,
+      "segmento": "Portal de Férias",
+      "proposito": "Receber resposta de férias pelo WhatsApp",
+      "nota": 5,
+      "justificativa": "Notificação no WhatsApp evita checar o portal toda hora.",
+      "narrativa": "Equipe operacional destacou o WhatsApp como o canal mais prático."
+    },
+    {
+      "id": 11,
+      "segmento": "Portal de Férias",
+      "proposito": "Aprovar pedidos e evitar conflito de datas na equipe",
+      "nota": 3,
+      "justificativa": "Fluxo de aprovação em construção, mas alerta de conflito segue pendente.",
+      "narrativa": "Líder acha a iniciativa neutra até ver a cobertura da equipe inteira."
+    },
+    {
+      "id": 12,
+      "segmento": "Portal de Férias",
+      "proposito": "Usar o portal sem precisar de treinamento",
+      "nota": 2,
+      "justificativa": "Guia rápido e divulgação aos gestores ainda estão no início.",
+      "narrativa": "Gestor relatou que a equipe continua perguntando ao RH por falta de FAQ."
+    },
+    {
+      "id": 13,
+      "segmento": "Portal de Férias",
+      "proposito": "Integrar extrato de férias com a folha automaticamente",
+      "nota": 3,
+      "justificativa": "Integração está pronta para puxada, mas ainda não foi entregue.",
+      "narrativa": "Analista de folha ainda confere parte das informações manualmente."
+    },
+    {
+      "id": 14,
+      "segmento": "Portal de Férias",
+      "proposito": "Achar respostas de dúvidas frequentes sozinho",
+      "nota": 2,
+      "justificativa": "FAQ ainda não está publicado no portal.",
+      "narrativa": "Colaborador abriu chamado por uma dúvida simples de fracionamento."
+    },
+    {
+      "id": 15,
+      "segmento": "Portal de Férias",
+      "proposito": "Aprovar férias de vários liderados em um só lugar",
+      "nota": 4,
+      "justificativa": "Centralização no ServiceNow facilitou o dia a dia dos gestores.",
+      "narrativa": "Coordenador aprovou 4 pedidos em menos de 2 minutos."
+    },
+    {
+      "id": 16,
+      "segmento": "Portal de Férias",
+      "proposito": "Conhecer o portal antes da equipe para responder dúvidas",
+      "nota": 3,
+      "justificativa": "Divulgação aos gestores ainda no backlog; adoção parcial.",
+      "narrativa": "Gestor afirmou que só descobriu o novo portal quando um funcionário perguntou."
+    },
+    {
+      "id": 17,
+      "segmento": "Cargo e Salário",
+      "proposito": "Pedir promoção em poucos minutos com formulário simples",
+      "nota": 2,
+      "justificativa": "Automação de cargo e salário segue parada no Backlog.",
+      "narrativa": "Gestor frustrado por preencher aprovações espalhadas em e-mails."
+    },
+    {
+      "id": 18,
+      "segmento": "Cargo e Salário",
+      "proposito": "Ver custo da promoção antes de aprovar para respeitar orçamento",
+      "nota": 1,
+      "justificativa": "Sem relatório de impacto orçamentário; risco de R$ 60.000 em acertos retroativos.",
+      "narrativa": "Líder de área classificou o processo atual como inadequado."
+    },
+    {
+      "id": 19,
+      "segmento": "Cargo e Salário",
+      "proposito": "Entender com clareza o que muda no meu cargo e salário",
+      "nota": 2,
+      "justificativa": "Comunicado oficial ainda não saiu do Backlog.",
+      "narrativa": "Colaborador afirmou que ainda depende de boatos internos."
+    },
+    {
+      "id": 20,
+      "segmento": "Cargo e Salário",
+      "proposito": "Rastrear quem aprovou cada alteração salarial em auditorias",
+      "nota": 1,
+      "justificativa": "Trilha de atualização salarial indisponível no ServiceNow.",
+      "narrativa": "Analista de RH busca aprovações em caixas de e-mail antigas."
+    },
+    {
+      "id": 21,
+      "segmento": "Cargo e Salário",
+      "proposito": "Validar critérios de promoção para valerem para todas as áreas",
+      "nota": 1,
+      "justificativa": "Falta alinhamento formal com líderes de área.",
+      "narrativa": "Diretor apontou inconsistência nas regras aplicadas entre departamentos."
+    },
+    {
+      "id": 22,
+      "segmento": "Cargo e Salário",
+      "proposito": "Calcular risco da mudança salarial antes da aprovação",
+      "nota": 2,
+      "justificativa": "Matriz de risco do CAB ainda não foi iniciada.",
+      "narrativa": "Equipe de risco bloqueou duas promoções por falta de critério claro."
+    },
+    {
+      "id": 23,
+      "segmento": "Cargo e Salário",
+      "proposito": "Corrigir rapidamente problemas após mudança de cargo",
+      "nota": 1,
+      "justificativa": "Não há pesquisa de impacto pós-mudança ativa.",
+      "narrativa": "Colaborador levou dois meses para ter o enquadramento ajustado."
+    },
+    {
+      "id": 24,
+      "segmento": "Cargo e Salário",
+      "proposito": "Registrar promoção aprovada no chamado sem perder histórico",
+      "nota": 3,
+      "justificativa": "Registro manual ainda funciona, mas exige conferência dupla.",
+      "narrativa": "Analista de RH acha aceitável apenas enquanto o volume é baixo."
+    },
+    {
+      "id": 25,
+      "segmento": "Desligamento Ético",
+      "proposito": "Ter estimativa prévia das verbas rescisórias",
+      "nota": 4,
+      "justificativa": "Proposta atende diretamente à necessidade de planejamento na saída.",
+      "narrativa": "Colaborador valorizou a transparência do processo."
+    },
+    {
+      "id": 26,
+      "segmento": "Desligamento Ético",
+      "proposito": "Encerrar acessos automaticamente na data da saída",
+      "nota": 5,
+      "justificativa": "Segurança da Informação prioriza essa entrega para proteger dados.",
+      "narrativa": "Equipe de segurança considerou a Feature essencial."
+    },
+    {
+      "id": 27,
+      "segmento": "Desligamento Ético",
+      "proposito": "Controlar devolução de equipamentos sem pendências",
+      "nota": 4,
+      "justificativa": "Checklist traz organização ao desligamento.",
+      "narrativa": "Gestor elogiou a redução de perdas de notebooks."
+    },
+    {
+      "id": 28,
+      "segmento": "Desligamento Ético",
+      "proposito": "Responder entrevista de desligamento com privacidade",
+      "nota": 5,
+      "justificativa": "Formato digital garante franqueza no relato.",
+      "narrativa": "Ex-colaborador respondeu tudo com tranquilidade."
+    },
+    {
+      "id": 29,
+      "segmento": "Desligamento Ético",
+      "proposito": "Comunicar a saída à equipe com respeito",
+      "nota": 4,
+      "justificativa": "Roteiro do gestor evita constrangimentos.",
+      "narrativa": "Liderança achou o material muito útil."
+    },
+    {
+      "id": 30,
+      "segmento": "Desligamento Ético",
+      "proposito": "Registrar lições aprendidas de cada desligamento",
+      "nota": 3,
+      "justificativa": "Proposta ainda em refinamento; falta definir indicadores.",
+      "narrativa": "RH acredita no valor, mas ainda não priorizou."
+    },
+    {
+      "id": 31,
+      "segmento": "Avaliação de Desempenho",
+      "proposito": "Comparar avaliações de áreas diferentes com modelo único",
+      "nota": 5,
+      "justificativa": "Feature entregue; ganho imediato de 1 FTE na consolidação.",
+      "narrativa": "RH não precisa mais consolidar planilhas distintas."
+    },
+    {
+      "id": 32,
+      "segmento": "Avaliação de Desempenho",
+      "proposito": "Ser lembrado dos prazos do ciclo automaticamente",
+      "nota": 5,
+      "justificativa": "Calendário com lembretes garantiu conclusões no prazo.",
+      "narrativa": "Gestor aprovou a praticidade dos alertas."
+    },
+    {
+      "id": 33,
+      "segmento": "Avaliação de Desempenho",
+      "proposito": "Dar feedback claro e respeitoso para a equipe",
+      "nota": 4,
+      "justificativa": "Guia curto do gestor ajudou nas conversas.",
+      "narrativa": "Liderança pediu o mesmo formato de guia para outros processos."
+    },
+    {
+      "id": 34,
+      "segmento": "Avaliação de Desempenho",
+      "proposito": "Concluir o ciclo de avaliação dentro da janela anual",
+      "nota": 5,
+      "justificativa": "Aderência dos gestores subiu após padronização.",
+      "narrativa": "Diretoria comemorou o fechamento sem atrasos."
+    },
+    {
+      "id": 35,
+      "segmento": "Avaliação de Desempenho",
+      "proposito": "Ter critérios claros ao receber feedback do gestor",
+      "nota": 4,
+      "justificativa": "Modelo único reduziu subjetividade entre times.",
+      "narrativa": "Colaborador sentiu a conversa mais justa e objetiva."
+    },
+    {
+      "id": 36,
+      "segmento": "Avaliação de Desempenho",
+      "proposito": "Evitar retrabalho manual na consolidação de notas",
+      "nota": 5,
+      "justificativa": "Automação eliminou horas de conferência em planilhas.",
+      "narrativa": "Analista de RH recomendou manter e evoluir o processo."
+    }
+  ]
+}

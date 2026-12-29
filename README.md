@@ -42,6 +42,8 @@ O público-alvo dos segmentos fica escondido na aba 1 até a revelação. O posi
 
 **Resetar** volta à versão original e apaga os cards adicionados e o posicionamento. Em cópias e cenários importados, a versão original é a do momento em que foram criados.
 
+O cenário escolhido na aba 1 vale para todas as abas e fica no endereço da página (`?cenario=...`), então continua ativo ao recarregar. Trocar de cenário limpa os filtros e o posicionamento do anterior: exporte antes, se quiser guardá-lo.
+
 ## Importar e exportar
 
 - **Exportar** gera um `.json` com os cards da aula e `posicionamento_alunos`.

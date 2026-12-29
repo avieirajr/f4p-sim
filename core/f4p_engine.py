@@ -100,6 +100,17 @@ def box_score(cartoes: list[Cartao]) -> BoxScore:
     return BoxScore(contagem, percentuais(contagem), len(cartoes))
 
 
+def filtrar(
+    cartoes: list[Cartao], segmentos: list[str], classe: str | None = None
+) -> list[Cartao]:
+    """Cards dos segmentos (vazio = todos) e da classe (None = todas)."""
+    return [
+        c for c in cartoes
+        if (not segmentos or c["segmento"] in segmentos)
+        and (classe is None or classificar_nota(c["nota"]) == classe)
+    ]
+
+
 def taxa_resposta(responderam: int, convidadas: int) -> float:
     """Taxa de resposta em %, com 1 casa decimal (0 se ninguém foi convidado)."""
     return round(100 * responderam / convidadas, 1) if convidadas else 0.0

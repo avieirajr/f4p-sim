@@ -31,7 +31,7 @@ def _escrever(caminho: Path, conteudo: str) -> None:
 def gerar_id(nome: str) -> str:
     """Converte um nome livre em id de arquivo seguro (vazio se não sobrar nada)."""
     ascii_ = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-")[:80]
+    return re.sub(r"[^a-z0-9_]+", "-", ascii_.lower()).strip("-_")[:80]
 
 
 def _para_json(dados: Cenario) -> str:

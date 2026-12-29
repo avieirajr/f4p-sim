@@ -5,6 +5,7 @@ import json
 import shutil
 
 import pytest
+from streamlit.testing.v1 import AppTest
 
 from core import f4p_engine as f4p
 from core.repository import (
@@ -262,3 +263,59 @@ def test_resumo_da_sessao(seguradora):
     assert "Descontinuar / Não priorizar" in texto and "sem resposta" in texto
     assert "por narrativa" not in texto
     assert "Neutro (nota 3): 4 de 20 (20,0%)" in texto
+
+
+def test_cenario_ksd_rh_36():
+    dados = Repositorio(ORIGINAIS).carregar("ksd_rh_36")
+    origem = (PASTA_PADRAO.parent / "f4p_dados_ksd_rh_36.json").read_bytes()
+    assert dados == ler_importacao(origem)
+    score = f4p.box_score(dados["cartoes_f4p"])
+    assert score.contagem == {"Fit": 19, "Neutro": 7, "Unfit": 10} and score.total == 36
+
+
+def test_filtro_combinado():
+    todos = Repositorio(ORIGINAIS).carregar("ksd_rh_36")["cartoes_f4p"]
+    assert len(f4p.filtrar(todos, [])) == 36
+    assert len(f4p.filtrar(todos, [], f4p.UNFIT)) == 10
+    assert len(f4p.filtrar(todos, ["Cargo e Salário"])) == 8
+    assert len(f4p.filtrar(todos, ["Cargo e Salário"], f4p.UNFIT)) == 7
+
+
+@pytest.fixture
+def app(monkeypatch):
+    monkeypatch.setenv("F4P_ONLINE", "1")  # cópia temporária: não toca em scenarios/
+    return AppTest.from_file(str(PASTA_PADRAO.parent / "app.py"), default_timeout=30)
+
+
+def test_cenario_persiste_e_filtro_mostra_quantidades(app):
+    app.run()
+    app.selectbox(key="seletor_cenario").select("ksd_rh_36").run()
+    filtro = app.radio(key="filtro_classe_ksd_rh_36")
+    assert filtro.options == [
+        "Todas (36)", "● Fit - 4 e 5 (19)", "◆ Neutro - 3 (7)", "▲ Unfit - 1 e 2 (10)",
+    ]
+    filtro.set_value(f4p.UNFIT).run()
+    assert any("Exibindo 10 de 36 cards" in m.value for m in app.markdown)
+    app.multiselect(key="filtro_segmento_ksd_rh_36").select("Cargo e Salário").run()
+    filtro = app.radio(key="filtro_classe_ksd_rh_36")
+    assert filtro.value == f4p.UNFIT and filtro.options[0] == "Todas (8)"
+    [b for b in app.button if b.label.startswith("Revelar")][0].click().run()
+    assert app.session_state["cenario_ativo_id"] == "ksd_rh_36"
+    assert "ksd_rh_36" in app.query_params["cenario"]  # texto ou lista, conforme a versão
+    app.selectbox(key="seletor_cenario").select("seguradora").run()
+    assert app.radio(key="filtro_classe_seguradora").value == "Todas"
+    assert "revelado_ksd_rh_36" not in app.session_state
+    assert not app.exception
+
+
+def test_cenario_vem_do_endereco(app):
+    app.query_params["cenario"] = "ksd_rh_36"
+    app.run()
+    assert app.session_state["cenario_ativo_id"] == "ksd_rh_36"
+
+
+def test_cenario_indisponivel_avisa(app):
+    app.query_params["cenario"] = "sumiu"
+    app.run()
+    assert app.session_state["cenario_ativo_id"] == "seguradora"
+    assert "sumiu" in app.warning[0].value

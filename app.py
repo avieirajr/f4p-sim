@@ -20,6 +20,8 @@ ONLINE = os.environ.get("F4P_ONLINE") == "1"
 
 SIMBOLOS = {f4p.FIT: "●", f4p.NEUTRO: "◆", f4p.UNFIT: "▲"}
 ROTULOS = {c: f"{SIMBOLOS[c]} {c} ({f4p.NOTAS_DA_CLASSE[c]})" for c in f4p.CLASSES}
+NOTAS = {f4p.FIT: "4 e 5", f4p.NEUTRO: "3", f4p.UNFIT: "1 e 2"}
+TODAS = "Todas"
 EXPLICACOES = {
     f4p.FIT: "Adequado à finalidade.",
     f4p.NEUTRO: "Neutro ou medíocre.",
@@ -120,6 +122,32 @@ def posicionamento_atual(id_cenario: str, dados: f4p.Cenario) -> f4p.Posicioname
     return st.session_state[f"pos_{id_cenario}"]
 
 
+def trocar_cenario(novo: str) -> None:
+    """Define o cenário ativo e descarta o estado transitório do anterior."""
+    anterior = st.session_state.get("cenario_ativo_id")
+    if anterior and anterior != novo:
+        for chave in ("pos", "revelado", "filtro_segmento", "filtro_classe", "tipo"):
+            st.session_state.pop(f"{chave}_{anterior}", None)
+    st.session_state["cenario_ativo_id"] = novo
+
+
+def cenario_ativo(ids: list[str]) -> str:
+    """Id do cenário ativo: sessão, depois endereço da página, depois o padrão."""
+    if "ir_para" in st.session_state:
+        trocar_cenario(st.session_state.pop("ir_para"))
+    pedido = st.session_state.get("cenario_ativo_id") or st.query_params.get("cenario")
+    if pedido not in ids:
+        padrao = "seguradora" if "seguradora" in ids else ids[0]
+        if pedido:
+            st.warning(f"O cenário “{md(pedido)}” não está mais disponível. Abri “{padrao}”.")
+        pedido = padrao
+    trocar_cenario(pedido)
+    # No endereço, o cenário sobrevive a recarregar a página e a reconexões do servidor.
+    if st.query_params.get("cenario") != pedido:
+        st.query_params["cenario"] = pedido
+    return pedido
+
+
 def concluir(aviso: str, ir_para: str | None = None) -> None:
     """Guarda o aviso, seleciona o cenário indicado e recarrega a página."""
     st.session_state["aviso"] = aviso
@@ -194,7 +222,12 @@ def painel_resetar(repo: Repositorio, id_cenario: str) -> None:
 def aba_estrategia(
     repo: Repositorio, ids: list[str], id_cenario: str, dados: f4p.Cenario | None
 ) -> None:
-    st.selectbox("Cenário", ids, key="cenario")
+    # O seletor só reflete o cenário ativo; quem manda é cenario_ativo_id.
+    st.session_state["seletor_cenario"] = id_cenario
+    st.selectbox(
+        "Cenário", ids, key="seletor_cenario",
+        on_change=lambda: trocar_cenario(st.session_state["seletor_cenario"]),
+    )
     colunas = st.columns(4)
     with colunas[0].popover("Importar", width="stretch"):
         painel_importar(repo)
@@ -301,18 +334,29 @@ def aba_cards(repo: Repositorio, id_cenario: str, dados: f4p.Cenario) -> None:
         painel_criterios(dados)
     col1, col2 = st.columns(2)
     segmentos = col1.multiselect(
-        "Filtrar por segmento", list(dados["segmentos"]), placeholder="Todos"
+        "Filtrar por segmento", list(dados["segmentos"]), placeholder="Todos",
+        key=f"filtro_segmento_{id_cenario}",
     )
-    classes = col2.pills(
-        "Filtrar por classificação", f4p.CLASSES, format_func=ROTULOS.get, selection_mode="multi"
+    todos = dados["cartoes_f4p"]
+    do_segmento = f4p.box_score(f4p.filtrar(todos, segmentos))
+    rotulos = {TODAS: f"Todas ({do_segmento.total})"} | {
+        c: f"{SIMBOLOS[c]} {c} - {NOTAS[c]} ({do_segmento.contagem[c]})" for c in f4p.CLASSES
+    }
+    chave_classe = f"filtro_classe_{id_cenario}"
+    # Regravar mantém a escolha quando as quantidades dos rótulos mudam.
+    st.session_state[chave_classe] = st.session_state.get(chave_classe, TODAS)
+    escolha = col2.radio(
+        "Filtrar por classificação", list(rotulos), format_func=rotulos.get, horizontal=True,
+        key=chave_classe,
     )
     nomes = {c["id"]: c["nome"] for c in dados.get("criterios_produto", [])}
-    visiveis = [
-        c for c in dados["cartoes_f4p"]
-        if (not segmentos or c["segmento"] in segmentos)
-        and (not classes or f4p.classificar_nota(c["nota"]) in classes)
-    ]
-    st.caption(f"{len(visiveis)} de {len(dados['cartoes_f4p'])} cards")
+    visiveis = f4p.filtrar(todos, segmentos, None if escolha == TODAS else escolha)
+    resumo = f"Exibindo {len(visiveis)} de {len(todos)} cards"
+    if escolha != TODAS:
+        resumo += f" — {escolha} ({NOTAS[escolha]})"
+    if segmentos:
+        resumo += f" · {', '.join(segmentos)}"
+    st.markdown(f"**{md(resumo)}**")
     colunas = st.columns(2)
     for i, c in enumerate(visiveis):
         with colunas[i % 2].container(border=True):
@@ -332,7 +376,9 @@ def aba_cards(repo: Repositorio, id_cenario: str, dados: f4p.Cenario) -> None:
 # --- Aba 3 --------------------------------------------------------------------------
 
 
-def aba_box_score(repo: Repositorio, ids: list[str], dados: f4p.Cenario) -> None:
+def aba_box_score(
+    repo: Repositorio, ids: list[str], id_cenario: str, dados: f4p.Cenario
+) -> None:
     score = f4p.box_score(dados["cartoes_f4p"])
     st.caption("Legenda: " + " · ".join(ROTULOS.values()))
     st.subheader(f"Geral ({score.total} cards)")
@@ -358,12 +404,15 @@ def aba_box_score(repo: Repositorio, ids: list[str], dados: f4p.Cenario) -> None
             hide_index=True,
         )
     with st.expander("Comparar cenários"):
-        comparar_cenarios(repo, ids)
+        comparar_cenarios(repo, ids, id_cenario)
 
 
-def comparar_cenarios(repo: Repositorio, ids: list[str]) -> None:
+def comparar_cenarios(repo: Repositorio, ids: list[str], ativo: str) -> None:
     linhas, barras = [], [ESTILO]
-    for id_cenario in st.multiselect("Cenários", ids, default=ids[:4], placeholder="Escolha"):
+    escolhidos = st.multiselect(
+        "Cenários", ids, default=[ativo], placeholder="Escolha", key=f"comparar_{ativo}"
+    )
+    for id_cenario in escolhidos:
         try:
             dados = repo.carregar(id_cenario)
         except ErroCenario as erro:
@@ -510,6 +559,7 @@ def aba_matriz(id_cenario: str, dados: f4p.Cenario) -> None:
     tipo = st.radio(
         "O que posicionar", [f4p.SEGMENTOS, f4p.CARTOES], horizontal=True,
         format_func={f4p.SEGMENTOS: "Segmentos", f4p.CARTOES: "Narrativas dos cards"}.get,
+        key=f"tipo_{id_cenario}",
     )
     if st.session_state[f"revelado_{id_cenario}"]:
         modo_revelacao(id_cenario, dados, tipo, posicionamento)
@@ -528,11 +578,7 @@ def main() -> None:
     if not ids:
         st.error("Nenhum cenário encontrado na pasta scenarios/.")
         return
-    if "ir_para" in st.session_state:
-        st.session_state["cenario"] = st.session_state.pop("ir_para")
-    if st.session_state.get("cenario") not in ids:
-        st.session_state["cenario"] = "seguradora" if "seguradora" in ids else ids[0]
-    id_cenario = st.session_state["cenario"]
+    id_cenario = cenario_ativo(ids)
     if aviso := st.session_state.pop("aviso", None):
         st.toast(aviso)
 
@@ -540,6 +586,7 @@ def main() -> None:
     try:
         dados = repo.carregar(id_cenario)
         st.header(md(dados["cenario"]))
+        st.caption(f"Cenário ativo: **{md(id_cenario)}** · {len(dados['cartoes_f4p'])} cards")
     except ErroCenario as erro:
         st.error(str(erro))
     abas = st.tabs([
@@ -553,7 +600,7 @@ def main() -> None:
     with abas[1]:
         aba_cards(repo, id_cenario, dados)
     with abas[2]:
-        aba_box_score(repo, ids, dados)
+        aba_box_score(repo, ids, id_cenario, dados)
     with abas[3]:
         aba_matriz(id_cenario, dados)
 
