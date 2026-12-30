@@ -21,7 +21,7 @@ BOA = {
 
 @pytest.fixture
 def dados():
-    return Repositorio(PASTA_PADRAO / "originais").carregar("seguradora")  # tudo Fora no JSON
+    return Repositorio(PASTA_PADRAO / "originais").carregar("seguradora")
 
 
 @pytest.fixture(autouse=True)
@@ -120,6 +120,8 @@ def test_erro_de_rede_usa_o_json_e_nao_fica_em_cache(provedor, dados, erro):
 
 @pytest.mark.parametrize("tipo", [f4p.SEGMENTOS, f4p.CARTOES])
 def test_ia_so_altera_o_eixo_y(provedor, dados, tipo):
+    for segmento in dados["segmentos"].values():
+        segmento["dentro_publico_alvo"] = False  # a IA simulada responde Dentro para todos
     antes = copy.deepcopy(dados)
     avaliado = ia.aplicar_avaliacoes(dados, ia.avaliar_segmentos(dados))
     assert dados == antes
@@ -146,7 +148,8 @@ def test_tela_mostra_evidencia_e_divergencias(app_revelado, provedor):
     app.toggle(key="ia_seguradora").set_value(True).run()
     itens = [e.value for e in (*app.info, *app.success, *app.warning) if "Avaliação da IA" in e.value]
     assert len(itens) == 3
-    assert all("Fato citado" in i and "Porque sim" in i and "diverge do JSON" in i for i in itens)
+    assert all("Fato citado" in i and "Porque sim" in i for i in itens)
+    assert ["**Educação**" in i for i in itens if "diverge do JSON" in i] == [True]
     assert ["diverge do aluno" in i for i in itens if "**Vida**" in i] == [True]
     assert sum("diverge do aluno" in i for i in itens) == 1
     app.radio(key="tipo_seguradora").set_value(f4p.CARTOES).run()

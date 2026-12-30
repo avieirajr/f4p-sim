@@ -187,9 +187,19 @@ def test_json_corrompido_gera_erro_legivel(repo):
         repo.carregar("ruim")
 
 
+@pytest.mark.parametrize("segmento,dentro,aderencia,recomendacao", [
+    ("Vida", True, "Satisfatório (+)", "Manter, estimular e aprimorar"),
+    ("Financeiro", True, "Neutro (0)", "Melhorar e ajustar"),
+    ("Educação", False, "Insatisfatório (-)", "Descontinuar / Não priorizar"),
+])
+def test_matriz_da_seguradora(seguradora, segmento, dentro, aderencia, recomendacao):
+    p = f4p.gabarito(seguradora, f4p.SEGMENTOS)[segmento]
+    assert (p.dentro_publico_alvo, p.aderencia, p.recomendacao) == (dentro, aderencia, recomendacao)
+
+
 def test_comparacao_acerto_divergencia_e_sem_resposta(seguradora):
     aluno = {"segmentos": {
-        "Vida": resposta(False, f4p.SATISFATORIO),
+        "Vida": resposta(True, f4p.SATISFATORIO),
         "Educação": resposta(True, f4p.SATISFATORIO),
     }}
     itens = {c.gabarito.rotulo: c for c in f4p.comparar(seguradora, f4p.SEGMENTOS, aluno)}
@@ -261,7 +271,7 @@ def test_importacao_aceita_o_json_original_e_bom():
 
 def test_resumo_da_sessao(seguradora):
     texto = f4p.resumo_sessao(
-        seguradora, {"segmentos": {"Vida": resposta(False, f4p.SATISFATORIO)}}
+        seguradora, {"segmentos": {"Vida": resposta(True, f4p.SATISFATORIO)}}
     )
     assert "Acertos: 1 de 1 respondidos." in texto
     assert "Descontinuar / Não priorizar" in texto and "sem resposta" in texto
