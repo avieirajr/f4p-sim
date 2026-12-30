@@ -11,7 +11,8 @@ from tempfile import TemporaryDirectory
 import streamlit as st
 
 from core import f4p_engine as f4p
-from core.ai_evaluator import aplicar_avaliacoes, avaliar_segmentos
+from core.ai_access import Acesso, ErroAcesso, envio_configurado
+from core.ai_evaluator import aplicar_avaliacoes, avaliar_segmentos, provedor_configurado
 from core.f4p_engine import pct
 from core.repository import (
     PASTA_PADRAO, ErroCenario, Repositorio, exportar, gerar_id, ler_importacao,
@@ -494,20 +495,61 @@ def modo_aluno(id_cenario: str, dados: f4p.Cenario, tipo: str, respostas: dict) 
             st.rerun()
 
 
+def bloco_acesso(acesso: Acesso) -> None:
+    """Pedido e validação do código que libera a IA nesta sessão."""
+    with st.container(border=True):
+        st.markdown("**A avaliação por IA precisa de autorização.** Até lá, vale o valor do JSON.")
+        if not envio_configurado():
+            st.info(
+                "O envio de códigos por e-mail não está configurado neste servidor. "
+                "O simulador continua funcionando no modo determinístico (JSON)."
+            )
+            return
+        st.write(
+            "1. Solicite o código: ele vai para o e-mail do responsável, que decide se o repassa. "
+            "Vale por 20 minutos."
+        )
+        if st.button("Solicitar código de acesso"):
+            try:
+                with st.spinner("Enviando..."):
+                    acesso.solicitar()
+                st.success("Código enviado ao responsável.")
+            except ErroAcesso as erro:
+                st.error(str(erro))
+        with st.form("codigo_ia", border=False):
+            digitado = st.text_input("2. Digite o código de 4 dígitos", max_chars=4)
+            validar = st.form_submit_button("Validar", type="primary")
+        if validar:
+            try:
+                acesso.validar(digitado)
+            except ErroAcesso as erro:
+                st.error(str(erro))
+            else:
+                st.rerun()
+
+
 def avaliacoes_por_ia(id_cenario: str, dados: f4p.Cenario) -> dict[str, dict]:
     """Botão da avaliação por IA; devolve as avaliações por segmento, ou vazio se desligado."""
     ligado = st.toggle(
         "Avaliar Público-Alvo com IA (baseado no Contexto Estratégico)", key=f"ia_{id_cenario}",
-        help="Envia o contexto e a descrição dos segmentos ao provedor de IA configurado. "
+        help="Exige um código de acesso. Envia o contexto e a descrição dos segmentos ao provedor de IA configurado. "
         "A aderência continua calculada pelas notas.",
     )
     chave = f"avaliacoes_{id_cenario}"
     if not ligado:
         st.session_state.pop(chave, None)  # religar tenta de novo o que falhou
         return {}
+    acesso = st.session_state.setdefault("acesso_ia", Acesso())
+    if acesso.liberado():
+        minutos, segundos = divmod(acesso.segundos_restantes(), 60)
+        st.caption(f"Acesso à IA liberado por mais {minutos} min {segundos:02d} s.")
+    # O que já foi avaliado continua na tela após o prazo: não gera nova chamada.
     if chave not in st.session_state or st.session_state[chave][0] != dados:
+        if provedor_configurado() and not acesso.liberado():
+            bloco_acesso(acesso)
+            return {}
         with st.spinner("Avaliando o público-alvo..."):
-            st.session_state[chave] = (dados, avaliar_segmentos(dados))
+            st.session_state[chave] = (dados, avaliar_segmentos(dados, acesso))
     avaliacoes = st.session_state[chave][1]
     if falhas := [nome for nome, a in avaliacoes.items() if a["origem"] == "json"]:
         motivos = " ".join(sorted({avaliacoes[nome]["motivo"] for nome in falhas}))

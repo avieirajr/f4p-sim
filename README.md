@@ -38,7 +38,7 @@ O `Dockerfile.vercel` publica o app a cada push na `main`. Online, cada visitant
 
 O script roda os testes, faz commit de **todas** as mudanças da pasta e envia ao GitHub, o que dispara o deploy. Se um teste falhar, nada é enviado. Antes de rodar, confira com `git status` se não há cenários com dados da turma em `scenarios/`: o que for enviado fica visível para quem tem acesso ao repositório.
 
-Configure `GEMINI_API_KEY` ou `OPENAI_API_KEY` no painel da plataforma de hospedagem (no Vercel, em Settings > Environment Variables) e faça um novo deploy. Nunca escreva a chave no código.
+Configure `GEMINI_API_KEY` ou `OPENAI_API_KEY`, `SMTP_USER` e `SMTP_APP_PASSWORD` no painel da plataforma de hospedagem (no Vercel, em Settings > Environment Variables) e faça um novo deploy. Nunca escreva chaves ou senhas no código.
 
 ## Roteiro de aula
 
@@ -66,17 +66,29 @@ Para testar: exporte `seguradora`, importe o arquivo baixado com outro nome e co
 
 Na aba 4, depois de revelar a matriz, ligue **Avaliar Público-Alvo com IA**. A IA decide só o eixo Dentro/Fora, a partir do contexto estratégico, e mostra a evidência e a justificativa. A aderência continua calculada pelas notas. Enquanto o botão estiver ligado, o gabarito, os acertos e o resumo usam a avaliação da IA.
 
-Defina a chave de um provedor antes de iniciar o app:
+Copie `.env.example` para `.env`, preencha e carregue antes de iniciar o app:
 
 ```bash
-export GEMINI_API_KEY="..."      # ou OPENAI_API_KEY; se houver as duas, vale a do Gemini
-export IA_MODELO="..."           # opcional: troca o modelo padrão
+cp .env.example .env
+set -a; source .env; set +a
 streamlit run app.py
 ```
 
+A chave pode ser `GEMINI_API_KEY` ou `OPENAI_API_KEY`; se houver as duas, vale a do Gemini. `IA_MODELO` (opcional) troca o modelo padrão.
+
+### Código de acesso
+
+Para conter o gasto, a IA só é chamada depois de uma autorização. **Solicitar código de acesso** envia um código de 4 dígitos para `AI_APPROVER_EMAIL`, e o responsável o repassa a quem pediu. O código vale 20 minutos e serve uma vez; validado, libera a IA por 20 minutos naquela sessão.
+
+- `SMTP_USER`: conta do Gmail que envia o e-mail.
+- `SMTP_APP_PASSWORD`: [senha de app](https://myaccount.google.com/apppasswords) dessa conta, que exige verificação em duas etapas. Não é a senha da conta.
+- Sem essas variáveis, o app avisa e segue com o valor do JSON.
+
+Há no máximo um envio a cada 120 segundos, somando todos os visitantes, e o código é bloqueado após 5 erros. Tudo fica na memória do servidor: recarregar a página ou reiniciar o servidor exige um novo código, e, se a hospedagem abrir mais de uma instância, cada uma conta o seu próprio intervalo.
+
 Sem chave, ou se a IA falhar, o app avisa e usa o `dentro_publico_alvo` do JSON. Desligue e ligue o botão para tentar de novo. Para incluir outro provedor compatível com Chat Completions, acrescente uma linha em `PROVEDORES`, em `core/ai_evaluator.py`.
 
-O contexto e as descrições dos segmentos são enviados ao provedor: não use dados pessoais. Notas, justificativas e narrativas dos cards não são enviadas. Na versão online, qualquer visitante gasta a cota da chave configurada; defina um limite de gastos no provedor antes de ativá-la.
+O contexto e as descrições dos segmentos são enviados ao provedor: não use dados pessoais. Notas, justificativas e narrativas dos cards não são enviadas. Mesmo com o código de acesso, defina um limite de gastos no provedor.
 
 ## Regras de cálculo
 

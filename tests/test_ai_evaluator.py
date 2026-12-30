@@ -3,6 +3,7 @@
 import copy
 import io
 import json
+from time import time
 from urllib.error import URLError
 
 import pytest
@@ -10,8 +11,10 @@ from streamlit.testing.v1 import AppTest
 
 from core import ai_evaluator as ia
 from core import f4p_engine as f4p
+from core.ai_access import Acesso
 from core.repository import PASTA_PADRAO, Repositorio
 
+LIBERADO = Acesso(liberado_ate=float("inf"))
 BOA = {
     "segmento": "Vida",
     "dentro_publico_alvo": True, "confianca": "alta",
@@ -56,8 +59,8 @@ def provedor(monkeypatch):
 
 def test_resposta_valida_e_cache(provedor):
     argumentos = (["Fato"], "Vida", "Descrição")
-    assert ia.avaliar_publico_alvo_por_ia(*argumentos) == BOA
-    assert ia.avaliar_publico_alvo_por_ia(*argumentos) == BOA
+    assert ia.avaliar_publico_alvo_por_ia(*argumentos, LIBERADO) == BOA
+    assert ia.avaliar_publico_alvo_por_ia(*argumentos, LIBERADO) == BOA
     assert len(provedor.pedidos) == 1
     enviado = json.loads(provedor.pedidos[0].data)["messages"][1]["content"]
     assert all(t in enviado for t in ("Fato", "Vida", "Descrição"))
@@ -66,10 +69,10 @@ def test_resposta_valida_e_cache(provedor):
 def test_notas_e_narrativas_nao_sao_enviadas(provedor, dados):
     for cartao in dados["cartoes_f4p"]:
         cartao.update(nota=5, justificativa="TEXTO-DO-CARD", narrativa="TEXTO-DO-CARD")
-    ia.avaliar_segmentos(dados)
+    ia.avaliar_segmentos(dados, LIBERADO)
     for cartao in dados["cartoes_f4p"]:
         cartao["nota"] = 1
-    ia.avaliar_segmentos(dados)
+    ia.avaliar_segmentos(dados, LIBERADO)
     assert len(provedor.pedidos) == 3  # mudar a nota não muda o texto enviado
     for pedido in provedor.pedidos:
         sistema, usuario = json.loads(pedido.data)["messages"]
@@ -78,14 +81,21 @@ def test_notas_e_narrativas_nao_sao_enviadas(provedor, dados):
 
 
 def test_segmento_devolvido_e_o_avaliado(provedor, dados):
-    assert all(nome == a["segmento"] for nome, a in ia.avaliar_segmentos(dados).items())
+    assert all(nome == a["segmento"] for nome, a in ia.avaliar_segmentos(dados, LIBERADO).items())
+
+
+@pytest.mark.parametrize("acesso", [None, Acesso(), Acesso(liberado_ate=time() - 1)])
+def test_sem_permissao_nao_chama_o_provedor(provedor, dados, acesso):
+    avaliacoes = ia.avaliar_segmentos(dados, acesso)
+    assert all(a["origem"] == "json" and "autorizado" in a["motivo"] for a in avaliacoes.values())
+    assert not provedor.pedidos
 
 
 def test_troca_de_provedor_e_modelo(provedor, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY")
     monkeypatch.setenv("OPENAI_API_KEY", "outra")
     monkeypatch.setenv("IA_MODELO", "modelo-x")
-    ia.avaliar_publico_alvo_por_ia(["F"], "S", "D")
+    ia.avaliar_publico_alvo_por_ia(["F"], "S", "D", LIBERADO)
     pedido = provedor.pedidos[0]
     assert "api.openai.com" in pedido.full_url
     assert pedido.get_header("Authorization") == "Bearer outra"
@@ -100,12 +110,12 @@ def test_troca_de_provedor_e_modelo(provedor, monkeypatch):
 ])
 def test_resposta_invalida_usa_o_json(provedor, dados, conteudo):
     provedor.conteudo = conteudo
-    avaliacoes = ia.avaliar_segmentos(dados)
+    avaliacoes = ia.avaliar_segmentos(dados, LIBERADO)
     assert {a["origem"] for a in avaliacoes.values()} == {"json"}
 
 
 def test_sem_chave_usa_o_json(dados):
-    for nome, a in ia.avaliar_segmentos(dados).items():
+    for nome, a in ia.avaliar_segmentos(dados, LIBERADO).items():
         assert set(BOA) <= set(a) and a["origem"] == "json" and "chave" in a["motivo"]
         assert a["dentro_publico_alvo"] is dados["segmentos"][nome]["dentro_publico_alvo"]
 
@@ -113,9 +123,9 @@ def test_sem_chave_usa_o_json(dados):
 @pytest.mark.parametrize("erro", [URLError("sem rede"), TimeoutError("demorou")])
 def test_erro_de_rede_usa_o_json_e_nao_fica_em_cache(provedor, dados, erro):
     provedor.erro = erro
-    assert {a["origem"] for a in ia.avaliar_segmentos(dados).values()} == {"json"}
+    assert {a["origem"] for a in ia.avaliar_segmentos(dados, LIBERADO).values()} == {"json"}
     provedor.erro = None
-    assert {a["origem"] for a in ia.avaliar_segmentos(dados).values()} == {"ia"}
+    assert {a["origem"] for a in ia.avaliar_segmentos(dados, LIBERADO).values()} == {"ia"}
 
 
 @pytest.mark.parametrize("tipo", [f4p.SEGMENTOS, f4p.CARTOES])
@@ -123,7 +133,7 @@ def test_ia_so_altera_o_eixo_y(provedor, dados, tipo):
     for segmento in dados["segmentos"].values():
         segmento["dentro_publico_alvo"] = False  # a IA simulada responde Dentro para todos
     antes = copy.deepcopy(dados)
-    avaliado = ia.aplicar_avaliacoes(dados, ia.avaliar_segmentos(dados))
+    avaliado = ia.aplicar_avaliacoes(dados, ia.avaliar_segmentos(dados, LIBERADO))
     assert dados == antes
     original, novo = f4p.gabarito(dados, tipo), f4p.gabarito(avaliado, tipo)
     assert original.keys() == novo.keys()
@@ -140,6 +150,7 @@ def app_revelado(monkeypatch):
     fora = {"dentro_publico_alvo": False, "aderencia": f4p.SATISFATORIO}
     app.session_state["pos_seguradora"] = {f4p.SEGMENTOS: {"Vida": fora}, f4p.CARTOES: {}}
     app.session_state["revelado_seguradora"] = True
+    app.session_state["acesso_ia"] = Acesso(liberado_ate=time() + 600)
     return app.run()
 
 
