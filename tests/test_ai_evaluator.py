@@ -13,6 +13,7 @@ from core import f4p_engine as f4p
 from core.repository import PASTA_PADRAO, Repositorio
 
 BOA = {
+    "segmento": "Vida",
     "dentro_publico_alvo": True, "confianca": "alta",
     "evidencia_no_contexto": "Fato citado", "justificativa_didatica": "Porque sim",
 }
@@ -60,6 +61,24 @@ def test_resposta_valida_e_cache(provedor):
     assert len(provedor.pedidos) == 1
     enviado = json.loads(provedor.pedidos[0].data)["messages"][1]["content"]
     assert all(t in enviado for t in ("Fato", "Vida", "Descrição", "Narrativa"))
+
+
+def test_notas_nao_sao_enviadas(provedor, dados):
+    for cartao in dados["cartoes_f4p"]:
+        cartao.update(nota=5, justificativa="JUSTIFICATIVA-DA-NOTA")
+    ia.avaliar_segmentos(dados)
+    for cartao in dados["cartoes_f4p"]:
+        cartao["nota"] = 1
+    ia.avaliar_segmentos(dados)
+    assert len(provedor.pedidos) == 3  # mudar a nota não muda o texto enviado
+    for pedido in provedor.pedidos:
+        sistema, usuario = json.loads(pedido.data)["messages"]
+        assert sistema["content"] == ia.SYSTEM_PROMPT_F4P
+        assert "JUSTIFICATIVA-DA-NOTA" not in usuario["content"]
+
+
+def test_segmento_devolvido_e_o_avaliado(provedor, dados):
+    assert all(nome == a["segmento"] for nome, a in ia.avaliar_segmentos(dados).items())
 
 
 def test_troca_de_provedor_e_modelo(provedor, monkeypatch):
