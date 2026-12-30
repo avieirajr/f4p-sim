@@ -30,6 +30,16 @@ python -m pytest
 
 O `Dockerfile.vercel` publica o app a cada push na `main`. Online, cada visitante usa uma cópia temporária dos cenários, que some ao recarregar a página ou quando o servidor reinicia. Para guardar os cards da turma, rode localmente.
 
+## Deploy Manual (GitHub / Vercel)
+
+```bash
+./deploy.sh "feat: adiciona novo cenário"   # sem mensagem, usa data e hora
+```
+
+O script roda os testes, faz commit de **todas** as mudanças da pasta e envia ao GitHub, o que dispara o deploy. Se um teste falhar, nada é enviado. Antes de rodar, confira com `git status` se não há cenários com dados da turma em `scenarios/`: o que for enviado fica visível para quem tem acesso ao repositório.
+
+Configure `GEMINI_API_KEY` ou `OPENAI_API_KEY` no painel da plataforma de hospedagem (no Vercel, em Settings > Environment Variables) e faça um novo deploy. Nunca escreva a chave no código.
+
 ## Roteiro de aula
 
 1. **Estratégia & Cenários:** escolha o cenário e use **Duplicar** para trabalhar em uma cópia.

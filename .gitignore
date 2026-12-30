@@ -1,7 +1,16 @@
-.venv/
-__pycache__/
-.pytest_cache/
-*.tmp
+# Segredos
 .env
+.env.*
 .streamlit/secrets.toml
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Outros
+*.tmp
 .vercel
+.DS_Store
