@@ -4,7 +4,7 @@ import copy
 import io
 import json
 from time import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -112,6 +112,23 @@ def test_resposta_invalida_usa_o_json(provedor, dados, conteudo):
     provedor.conteudo = conteudo
     avaliacoes = ia.avaliar_segmentos(dados, LIBERADO)
     assert {a["origem"] for a in avaliacoes.values()} == {"json"}
+
+
+@pytest.mark.parametrize("codigo,falhas,chamadas,origem", [
+    (503, 2, 3, "ia"), (503, 9, 4, "json"), (429, 9, 1, "json"), (400, 9, 1, "json"),
+])
+def test_repete_so_erros_passageiros(provedor, dados, monkeypatch, codigo, falhas, chamadas, origem):
+    dados["cartoes_f4p"] = [c for c in dados["cartoes_f4p"] if c["segmento"] == "Vida"]
+    esperas = []
+    monkeypatch.setattr(ia, "sleep", esperas.append)
+    responder = provedor.abrir
+
+    def instavel(pedido, timeout):
+        provedor.erro = HTTPError("u", codigo, "x", {}, None) if len(provedor.pedidos) < falhas else None
+        return responder(pedido, timeout)
+    monkeypatch.setattr(ia, "urlopen", instavel)
+    assert ia.avaliar_segmentos(dados, LIBERADO)["Vida"]["origem"] == origem
+    assert len(provedor.pedidos) == chamadas and len(esperas) == chamadas - 1
 
 
 def test_sem_chave_usa_o_json(dados):

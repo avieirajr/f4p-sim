@@ -7,7 +7,9 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from http.client import HTTPException
+from time import sleep
 from typing import Any
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from core.ai_access import Acesso
@@ -18,11 +20,12 @@ from core.f4p_engine import Cenario
 PROVEDORES = {
     "GEMINI_API_KEY": (
         "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        "gemini-3.8-flash",
+        "gemini-3.5-flash-lite",
     ),
     "OPENAI_API_KEY": ("https://api.openai.com/v1/chat/completions", "gpt-5.4-mini"),
 }
 TEMPO_LIMITE = 30
+ESPERAS = (1, 2, 4)  # segundos antes de repetir quando o provedor está sobrecarregado
 # shortcut: corta o texto enviado para limitar o custo; aumentar se houver segmentos maiores.
 LIMITE_TEXTO = 20_000
 
@@ -71,6 +74,18 @@ Responda APENAS com um objeto JSON válido, sem markdown, sem texto antes ou dep
   "evidencia_no_contexto": "trecho ou síntese objetiva do fato estratégico que sustenta a decisão",
   "justificativa_didatica": "explicação curta (2 a 3 frases) para o aluno entender por que este segmento está dentro ou fora do público-alvo, independentemente da nota"
 }"""
+
+
+def _enviar(pedido: Request) -> Any:
+    """Envia o pedido e devolve o JSON; repete só em erros passageiros do provedor (5xx)."""
+    for espera in (*ESPERAS, None):
+        try:
+            with urlopen(pedido, timeout=TEMPO_LIMITE) as resposta:
+                return json.load(resposta)
+        except HTTPError as erro:
+            if erro.code < 500 or espera is None:
+                raise
+            sleep(espera)
 
 
 class ErroIA(Exception):
@@ -123,8 +138,7 @@ def _consultar(entrada: str) -> dict[str, Any]:
             "Content-Type": "application/json",
             "Authorization": f"Bearer {os.environ[variavel].strip()}",
         })
-        with urlopen(pedido, timeout=TEMPO_LIMITE) as resposta:
-            texto = json.load(resposta)["choices"][0]["message"]["content"]
+        texto = _enviar(pedido)["choices"][0]["message"]["content"]
     except (OSError, HTTPException) as erro:
         raise ErroIA(f"Falha ao consultar a IA: {erro}") from erro
     except (ValueError, LookupError, TypeError) as erro:
