@@ -13,6 +13,10 @@ from core.repository import (
 )
 
 ORIGINAIS = PASTA_PADRAO / "originais"
+DIFERENTE = (
+    "{0} da raiz difere de scenarios/originais/. O app lê scenarios/: "
+    "repita a edição em scenarios/ e em scenarios/originais/."
+)
 
 
 def cartoes(*notas: int, segmento: str = "A") -> list[dict]:
@@ -116,7 +120,7 @@ def test_migracao_preserva_os_dados_de_origem(seguradora):
     del seguradora["criterios_produto"]
     for cartao in seguradora["cartoes_f4p"]:
         del cartao["criterios"]
-    assert seguradora == origem
+    assert seguradora == origem, DIFERENTE.format("f4p_dados_seguradora.json")
 
 
 @pytest.mark.parametrize("alterar", [
@@ -268,7 +272,7 @@ def test_resumo_da_sessao(seguradora):
 def test_cenario_ksd_rh_36():
     dados = Repositorio(ORIGINAIS).carregar("ksd_rh_36")
     origem = (PASTA_PADRAO.parent / "f4p_dados_ksd_rh_36.json").read_bytes()
-    assert dados == ler_importacao(origem)
+    assert dados == ler_importacao(origem), DIFERENTE.format("f4p_dados_ksd_rh_36.json")
     score = f4p.box_score(dados["cartoes_f4p"])
     assert score.contagem == {"Fit": 19, "Neutro": 7, "Unfit": 10} and score.total == 36
 
