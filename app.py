@@ -208,7 +208,7 @@ def painel_duplicar(repo: Repositorio, id_cenario: str) -> None:
 
 
 def painel_resetar(repo: Repositorio, id_cenario: str) -> None:
-    st.write("Volta à versão original: apaga os cards adicionados e o posicionamento dos alunos.")
+    st.write("Volta à versão original: apaga os cards adicionados, as mudanças no contexto e o posicionamento dos alunos.")
     if not repo.pode_resetar(id_cenario):
         st.caption("Este cenário ainda não foi alterado.")
     elif st.button("Confirmar reset", type="primary"):
@@ -219,6 +219,48 @@ def painel_resetar(repo: Repositorio, id_cenario: str) -> None:
             return
         definir_posicionamento(id_cenario, {})
         concluir("Cenário resetado.")
+
+
+def gravar_contexto(repo: Repositorio, id_cenario: str, fatos: list[str], aviso: str) -> None:
+    try:
+        repo.salvar_contexto(id_cenario, fatos)
+    except ErroCenario as erro:
+        st.error(str(erro))
+        return
+    concluir(aviso)
+
+
+def painel_contexto(repo: Repositorio, id_cenario: str, fatos: list[str]) -> None:
+    """Lista os fatos estratégicos, com inserção, alteração e exclusão."""
+    for i, fato in enumerate(fatos):
+        # O texto na chave evita agir sobre outro fato se a lista mudou em outra sessão.
+        chave = f"{id_cenario}_{i}_{fato}"
+        texto, alterar, excluir = st.columns([8, 1, 1], vertical_alignment="center")
+        texto.info(md(fato))
+        with alterar.popover("Alterar", width="stretch", key=f"alterar_{chave}"):
+            with st.form(f"form_{chave}", border=False):
+                novo = st.text_area(
+                    "Fato estratégico", value=fato, key=f"texto_{chave}", width=500, height=150
+                )
+                if st.form_submit_button("Salvar alteração", type="primary"):
+                    gravar_contexto(
+                        repo, id_cenario, [*fatos[:i], novo, *fatos[i + 1:]], "Fato alterado."
+                    )
+        with excluir.popover("Excluir", width="stretch", key=f"excluir_{chave}"):
+            st.write("Excluir este fato do contexto?")
+            if st.button("Confirmar exclusão", type="primary", key=f"confirmar_{chave}"):
+                gravar_contexto(repo, id_cenario, fatos[:i] + fatos[i + 1:], "Fato excluído.")
+    if not fatos:
+        st.caption("Nenhum fato cadastrado.")
+    # A chave muda com a quantidade: limpa o campo e fecha o painel depois de inserir.
+    chave = f"{id_cenario}_{len(fatos)}"
+    with st.popover("➕ Inserir fato", key=f"inserir_{chave}"):
+        with st.form(f"form_inserir_{chave}", border=False):
+            novo = st.text_area(
+                "Novo fato estratégico", key=f"texto_inserir_{chave}", width=500, height=150
+            )
+            if st.form_submit_button("Inserir", type="primary"):
+                gravar_contexto(repo, id_cenario, [*fatos, novo], "Fato inserido.")
 
 
 def aba_estrategia(
@@ -252,8 +294,7 @@ def aba_estrategia(
     if dados is None:
         return
     st.subheader("Contexto e fatos estratégicos")
-    for fato in dados["contexto_estrategia"]:
-        st.info(md(fato))
+    painel_contexto(repo, id_cenario, dados["contexto_estrategia"])
     st.subheader("Segmentos")
     revelado = st.session_state.get(f"revelado_{id_cenario}", False)
     for nome, segmento in dados["segmentos"].items():

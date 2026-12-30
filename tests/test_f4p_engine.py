@@ -3,6 +3,7 @@
 import copy
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -158,6 +159,18 @@ def test_adicionar_e_resetar(repo):
     assert repo.carregar("seguradora")["metadados_pesquisa"]["pessoas_responderam"] == 21
     repo.adicionar_cartao("seguradora", NOVO, nova_pessoa=False)
     assert repo.carregar("seguradora")["metadados_pesquisa"]["pessoas_responderam"] == 21
+    repo.resetar("seguradora")
+    assert repo.carregar("seguradora") == antes
+
+
+def test_contexto_salva_valida_e_reseta(repo):
+    antes = repo.carregar("seguradora")
+    repo.salvar_contexto("seguradora", ["  Fato novo  "])
+    assert repo.carregar("seguradora") == {**antes, "contexto_estrategia": ["Fato novo"]}
+    with pytest.raises(ErroCenario, match="Escreva"):
+        repo.salvar_contexto("seguradora", ["Outro", "  "])
+    assert repo.carregar("seguradora")["contexto_estrategia"] == ["Fato novo"]
+    repo.salvar_contexto("seguradora", [])
     repo.resetar("seguradora")
     assert repo.carregar("seguradora") == antes
 
@@ -319,6 +332,33 @@ def test_cenario_persiste_e_filtro_mostra_quantidades(app):
     app.selectbox(key="seletor_cenario").select("seguradora").run()
     assert app.radio(key="filtro_classe_seguradora").value == "Todas"
     assert "revelado_ksd_rh_36" not in app.session_state
+    assert not app.exception
+
+
+def test_tela_insere_altera_e_exclui_fatos(app):
+    def fatos():
+        nome = app.session_state["pasta"].name
+        return Repositorio(Path(nome)).carregar("seguradora")["contexto_estrategia"]
+
+    def clicar(rotulo, posicao=0):
+        [b for b in app.button if b.label == rotulo][posicao].click().run()
+
+    app.run()
+    antes = fatos()
+    clicar("Inserir")
+    assert any("Escreva" in e.value for e in app.error) and fatos() == antes
+    [t for t in app.text_area if t.label == "Novo fato estratégico"][0].set_value("Fato A")
+    clicar("Inserir")
+    assert fatos() == [*antes, "Fato A"]
+    assert [t for t in app.text_area if t.label == "Novo fato estratégico"][0].value == ""
+    [t for t in app.text_area if t.label == "Fato estratégico"][1].set_value("Fato B")
+    clicar("Salvar alteração", 1)
+    assert fatos() == [antes[0], "Fato B", *antes[2:], "Fato A"]
+    clicar("Confirmar exclusão", 0)
+    assert fatos() == ["Fato B", *antes[2:], "Fato A"]
+    for _ in fatos():
+        clicar("Confirmar exclusão")
+    assert fatos() == [] and any("Nenhum fato" in c.value for c in app.caption)
     assert not app.exception
 
 

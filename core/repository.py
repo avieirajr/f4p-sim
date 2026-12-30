@@ -105,6 +105,15 @@ class Repositorio:
         self.salvar(id_cenario, dados)
         return novo_id
 
+    def salvar_contexto(self, id_cenario: str, fatos: list[str]) -> None:
+        """Troca a lista de fatos estratégicos; não aceita fato em branco."""
+        fatos = [fato.strip() for fato in fatos]
+        if not all(fatos):
+            raise ErroCenario("Escreva o fato estratégico.")
+        dados = self.carregar(id_cenario)
+        dados["contexto_estrategia"] = fatos
+        self.salvar(id_cenario, dados)
+
     def duplicar(self, id_cenario: str, novo_nome: str) -> str:
         """Cria uma cópia com outro nome e devolve o id dela."""
         dados = self.carregar(id_cenario)

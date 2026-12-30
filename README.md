@@ -43,6 +43,7 @@ Configure `GEMINI_API_KEY` ou `OPENAI_API_KEY`, e também `AI_ACCESS_SECRET`, no
 ## Roteiro de aula
 
 1. **Estratégia & Cenários:** escolha o cenário e use **Duplicar** para trabalhar em uma cópia.
+   Em **Contexto e fatos estratégicos**, use **Inserir fato**, **Alterar** e **Excluir**. Com a IA ligada, mudar o contexto refaz a avaliação do público-alvo.
 2. **Cards F4P & Contadores:** filtre por segmento ou por Fit, Neutro e Unfit, e cadastre cards ao vivo.
 3. **Box Score:** veja o geral e o expandido por segmento.
 4. **Matriz A-Z:** a turma posiciona os segmentos ou as narrativas e depois clica em **Revelar Matriz F4P / Comparar**.
@@ -50,7 +51,7 @@ Configure `GEMINI_API_KEY` ou `OPENAI_API_KEY`, e também `AI_ACCESS_SECRET`, no
 
 O público-alvo dos segmentos fica escondido na aba 1 até a revelação. O posicionamento fica só em memória: recarregar a página o apaga, a menos que você exporte o cenário.
 
-**Resetar** volta à versão original e apaga os cards adicionados e o posicionamento. Em cópias e cenários importados, a versão original é a do momento em que foram criados.
+**Resetar** volta à versão original e apaga os cards adicionados, as mudanças no contexto e o posicionamento. Em cópias e cenários importados, a versão original é a do momento em que foram criados.
 
 O cenário escolhido na aba 1 vale para todas as abas e fica no endereço da página (`?cenario=...`), então continua ativo ao recarregar. Trocar de cenário limpa os filtros e o posicionamento do anterior: exporte antes, se quiser guardá-lo.
 
