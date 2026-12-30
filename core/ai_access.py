@@ -1,90 +1,76 @@
-"""Controle de acesso à IA por código de 4 dígitos enviado ao responsável por e-mail.
+"""Controle de acesso à IA por código de aplicativo autenticador (TOTP, RFC 6238).
 
-O estado fica na memória do servidor: `Acesso` pertence a uma sessão, e o intervalo entre envios
-vale para todas. Recarregar a página ou reiniciar o servidor exige um novo código, e cada
-instância do servidor tem o seu próprio intervalo.
+O professor lê o código no celular e o informa à turma. As permissões e as contagens de erros
+ficam na memória do servidor: recarregar a página ou reiniciar o servidor exige um novo código,
+e cada instância do servidor conta os erros em separado.
+
+Para criar o segredo: python -m core.ai_access
 """
 
 from __future__ import annotations
 
+import base64
 import hmac
-import logging
 import os
 import secrets
-import smtplib
-import ssl
 from dataclasses import dataclass, field
-from email.message import EmailMessage
 from threading import Lock
 from time import time
 
 VALIDADE = 20 * 60
-INTERVALO_ENVIO = 120
-MAX_TENTATIVAS = 5
-APROVADOR_PADRAO = "vieira.alcides@gmail.com"
+PASSO = 30  # segundos de cada código no aplicativo
+PASSOS_ACEITOS = range(-10, 2)  # até 5 min atrás, para a turma digitar, e 1 à frente (relógio)
+JANELA_ERROS = 10 * 60
+MAX_ERROS_SESSAO = 5
+# Vale para todos os visitantes: abrir outra sessão não dá novas tentativas sem fim.
+MAX_ERROS_TOTAL = 20
 
 _trava = Lock()
-_ultimo_envio = 0.0
+_erros_totais: list[float] = []
 
 
 class ErroAcesso(Exception):
-    """O código não pôde ser enviado ou validado; a mensagem pode ser exibida."""
+    """O código não pôde ser validado; a mensagem pode ser exibida."""
 
 
-def gerar_codigo() -> str:
-    """Código aleatório de 4 dígitos, com zeros à esquerda."""
-    return f"{secrets.randbelow(10000):04d}"
+def gerar_segredo() -> str:
+    """Segredo aleatório de 16 caracteres, no formato aceito pelo Google Authenticator."""
+    return base64.b32encode(secrets.token_bytes(10)).decode()
 
 
-def envio_configurado() -> bool:
-    """Informa se as credenciais do SMTP estão definidas."""
-    return bool(os.environ.get("SMTP_USER") and os.environ.get("SMTP_APP_PASSWORD"))
+def _segredo() -> bytes | None:
+    """Segredo de AI_ACCESS_SECRET, ou None se ausente, inválido ou curto demais."""
+    texto = "".join(os.environ.get("AI_ACCESS_SECRET", "").split()).upper().rstrip("=")
+    try:
+        segredo = base64.b32decode(texto + "=" * (-len(texto) % 8))
+    except ValueError:
+        return None
+    return segredo if len(segredo) >= 10 else None
 
 
-def enviar_codigo(codigo: str) -> None:
-    """Envia o código ao responsável pelo SMTP do Gmail."""
-    usuario = os.environ["SMTP_USER"].strip()
-    mensagem = EmailMessage()
-    mensagem["Subject"] = "Simulador F4P: código de acesso à IA"
-    mensagem["From"] = usuario
-    mensagem["To"] = os.environ.get("AI_APPROVER_EMAIL") or APROVADOR_PADRAO
-    mensagem.set_content(
-        f"Alguém pediu acesso à avaliação por IA no Simulador F4P.\n\nCódigo: {codigo}\n\n"
-        f"Vale por {VALIDADE // 60} minutos. Para autorizar, repasse o código a quem pediu. "
-        "Se não reconhece o pedido, ignore este e-mail."
-    )
-    # O Google exibe a senha de app em blocos separados por espaço.
-    senha = "".join(os.environ["SMTP_APP_PASSWORD"].split())
-    # Sem o contexto, o smtplib não valida o certificado do servidor.
-    contexto = ssl.create_default_context()
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15, context=contexto) as servidor:
-        # Sem login(): após uma recusa ele tenta outro método, o Gmail desconecta e a causa se perde.
-        servidor.ehlo()
-        servidor.user, servidor.password = usuario, senha
-        servidor.auth("PLAIN", servidor.auth_plain)
-        servidor.send_message(mensagem)
+def acesso_configurado() -> bool:
+    """Informa se há um segredo utilizável em AI_ACCESS_SECRET."""
+    return _segredo() is not None
 
 
-def _reservar_envio() -> None:
-    """Aplica o intervalo entre envios, comum a todas as sessões."""
-    global _ultimo_envio
-    with _trava:
-        espera = _ultimo_envio + INTERVALO_ENVIO - time()
-        if espera > 0:
-            raise ErroAcesso(
-                f"Um código foi solicitado há pouco. Aguarde {int(espera) + 1} segundos."
-            )
-        _ultimo_envio = time()
+def codigo_totp(segredo: bytes, passo: int) -> str:
+    """Código de 6 dígitos de um passo de 30 segundos."""
+    resumo = hmac.digest(segredo, passo.to_bytes(8, "big"), "sha1")
+    inicio = resumo[-1] & 0x0F
+    numero = int.from_bytes(resumo[inicio:inicio + 4], "big") & 0x7FFFFFFF
+    return f"{numero % 1_000_000:06d}"
+
+
+def _descartar_antigos(erros: list[float]) -> None:
+    erros[:] = [quando for quando in erros if time() - quando < JANELA_ERROS]
 
 
 @dataclass
 class Acesso:
-    """Código pendente e permissão de uso da IA de uma sessão."""
+    """Permissão de uso da IA e erros recentes de uma sessão."""
 
-    codigo: str = field(default="", repr=False)
-    codigo_expira: float = 0.0
-    tentativas: int = 0
     liberado_ate: float = 0.0
+    erros: list[float] = field(default_factory=list)
 
     def segundos_restantes(self) -> int:
         """Segundos de uso da IA que ainda restam; zero se não autorizado."""
@@ -94,38 +80,31 @@ class Acesso:
         """Verdadeiro enquanto a permissão estiver no prazo."""
         return time() < self.liberado_ate
 
-    def solicitar(self) -> None:
-        """Gera e envia um novo código, que substitui o anterior."""
-        if not envio_configurado():
-            raise ErroAcesso("O envio de códigos por e-mail não está configurado neste servidor.")
-        _reservar_envio()  # vale também se o envio falhar, para não insistir no SMTP
-        codigo = gerar_codigo()
-        try:
-            enviar_codigo(codigo)
-        except (OSError, ValueError) as erro:  # SMTPException é um OSError
-            logging.getLogger(__name__).warning("Falha no SMTP: %s", type(erro).__name__)
-            motivo = "Não foi possível enviar o e-mail."
-            if isinstance(erro, (smtplib.SMTPAuthenticationError, UnicodeError)):
-                motivo = (
-                    "O Gmail recusou o login. Confira SMTP_USER e SMTP_APP_PASSWORD, que deve ser "
-                    "uma senha de app de 16 letras, não a senha da conta."
-                )
-            raise ErroAcesso(f"{motivo} Tente de novo em 2 minutos.") from erro
-        self.codigo, self.codigo_expira, self.tentativas = codigo, time() + VALIDADE, 0
-
     def validar(self, digitado: str) -> None:
-        """Libera a IA se o código conferir; o código só serve uma vez."""
-        if not self.codigo:
-            raise ErroAcesso("Solicite um código de acesso primeiro.")
-        if time() >= self.codigo_expira:
-            self.codigo = ""
-            raise ErroAcesso("O código expirou. Solicite outro.")
-        if not hmac.compare_digest(digitado.strip().encode(), self.codigo.encode()):
-            self.tentativas += 1
-            restam = MAX_TENTATIVAS - self.tentativas
-            if restam <= 0:
-                self.codigo = ""
-                raise ErroAcesso("Código bloqueado após 5 tentativas inválidas. Solicite outro.")
-            raise ErroAcesso(f"Código incorreto. Tentativas restantes: {restam}.")
-        self.codigo = ""
+        """Libera a IA por 20 minutos se o código for atual ou recente."""
+        segredo = _segredo()
+        if segredo is None:
+            raise ErroAcesso("O código de acesso não está configurado neste servidor.")
+        informado = "".join(digitado.split()).encode()  # o aplicativo mostra "123 456"
+        atual = int(time() // PASSO)
+        with _trava:
+            _descartar_antigos(self.erros)
+            _descartar_antigos(_erros_totais)
+            if len(self.erros) >= MAX_ERROS_SESSAO or len(_erros_totais) >= MAX_ERROS_TOTAL:
+                raise ErroAcesso("Muitas tentativas inválidas. Aguarde até 10 minutos.")
+            if not any(
+                hmac.compare_digest(informado, codigo_totp(segredo, atual + p).encode())
+                for p in PASSOS_ACEITOS
+            ):
+                self.erros.append(time())
+                _erros_totais.append(time())
+                raise ErroAcesso(
+                    "Código incorreto ou expirado. Tentativas restantes: "
+                    f"{MAX_ERROS_SESSAO - len(self.erros)}."
+                )
+        self.erros.clear()
         self.liberado_ate = time() + VALIDADE
+
+
+if __name__ == "__main__":
+    print(gerar_segredo())

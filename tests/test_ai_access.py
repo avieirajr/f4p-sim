@@ -1,6 +1,6 @@
-"""Testes do código de acesso à IA, com relógio e e-mail simulados."""
+"""Testes do código de acesso à IA, com relógio simulado."""
 
-import smtplib
+import base64
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -10,129 +10,105 @@ from core import ai_evaluator as ia
 from core.ai_access import Acesso, ErroAcesso
 from core.repository import PASTA_PADRAO
 
+SEGREDO = b"12345678901234567890"  # segredo dos exemplos da RFC 6238
+
 
 class Relogio:
-    agora = 1_000_000.0
+    agora = 1_800_000_000.0
 
     def __call__(self):
         return self.agora
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def relogio(monkeypatch):
     simulado = Relogio()
     monkeypatch.setattr(acesso_ia, "time", simulado)
+    monkeypatch.setattr(acesso_ia, "_erros_totais", [])
+    monkeypatch.setenv("AI_ACCESS_SECRET", base64.b32encode(SEGREDO).decode())
     return simulado
 
 
-@pytest.fixture(autouse=True)
-def caixa(monkeypatch):
-    """Simula o SMTP e devolve as mensagens enviadas."""
-    mensagens = []
-
-    class Servidor:
-        def __init__(self, *args, **kwargs): ...
-        def __enter__(self): return self
-        def __exit__(self, *args): ...
-        def ehlo(self): ...
-        def auth_plain(self): ...
-        def auth(self, metodo, funcao):
-            assert (self.user, self.password) == ("eu@exemplo.com", "abcdefgh")
-        def send_message(self, mensagem): mensagens.append(mensagem)
-
-    monkeypatch.setattr(smtplib, "SMTP_SSL", Servidor)
-    monkeypatch.setattr(acesso_ia, "_ultimo_envio", 0.0)
-    monkeypatch.setenv("SMTP_USER", "eu@exemplo.com")
-    monkeypatch.setenv("SMTP_APP_PASSWORD", "abcd efgh")
-    monkeypatch.setenv("AI_APPROVER_EMAIL", "aprovador@exemplo.com")
-    return mensagens
+def codigo(relogio, segundos=0):
+    """Código que o aplicativo mostraria daqui a `segundos`."""
+    return acesso_ia.codigo_totp(SEGREDO, int((relogio.agora + segundos) // 30))
 
 
-@pytest.fixture
-def pedido(relogio, caixa, monkeypatch):
-    monkeypatch.setattr(acesso_ia.secrets, "randbelow", lambda limite: 42)
-    acesso = Acesso()
-    acesso.solicitar()
-    return acesso
-
-
-def test_codigo_tem_4_digitos(monkeypatch):
-    assert all(len(c) == 4 and c.isdigit() for c in (acesso_ia.gerar_codigo() for _ in range(200)))
-    monkeypatch.setattr(acesso_ia.secrets, "randbelow", lambda limite: 7)
-    assert acesso_ia.gerar_codigo() == "0007"
-
-
-def test_email_leva_o_codigo_ao_aprovador(pedido, caixa, monkeypatch, relogio):
-    assert caixa[0]["To"] == "aprovador@exemplo.com" and "0042" in caixa[0].get_content()
-    assert "0042" not in repr(pedido)
-    monkeypatch.delenv("AI_APPROVER_EMAIL")
-    relogio.agora += 120
-    pedido.solicitar()
-    assert caixa[1]["To"] == acesso_ia.APROVADOR_PADRAO
-
-
-def test_valida_no_prazo_e_libera_por_20_minutos(pedido, relogio):
-    assert not pedido.liberado()
-    relogio.agora += 20 * 60 - 1
-    pedido.validar(" 0042 ")
-    assert pedido.liberado() and pedido.segundos_restantes() == 1200
-    relogio.agora += 1200
-    assert not pedido.liberado() and pedido.segundos_restantes() == 0
-
-
-def test_codigo_serve_uma_vez(pedido):
-    pedido.validar("0042")
-    with pytest.raises(ErroAcesso, match="Solicite"):
-        pedido.validar("0042")
-
-
-def test_codigo_expira_em_20_minutos(pedido, relogio):
-    relogio.agora += 20 * 60
-    with pytest.raises(ErroAcesso, match="expirou"):
-        pedido.validar("0042")
-    assert not pedido.liberado()
-
-
-def test_bloqueia_apos_5_tentativas(pedido):
-    for digitado in ("1111", "42", "", "çççç"):
+def errar(acesso, vezes):
+    for _ in range(vezes):
         with pytest.raises(ErroAcesso, match="incorreto"):
-            pedido.validar(digitado)
-    with pytest.raises(ErroAcesso, match="bloqueado"):
-        pedido.validar("9999")
-    with pytest.raises(ErroAcesso):
-        pedido.validar("0042")
-    assert not pedido.liberado()
+            acesso.validar("abc")
 
 
-def test_codigo_de_uma_sessao_nao_serve_em_outra(pedido):
-    with pytest.raises(ErroAcesso):
-        Acesso().validar("0042")
-
-
-def test_intervalo_de_envio_vale_para_todas_as_sessoes(pedido, relogio, caixa):
-    relogio.agora += 119
-    for acesso in (pedido, Acesso()):
-        with pytest.raises(ErroAcesso, match="Aguarde"):
-            acesso.solicitar()
-    relogio.agora += 1
-    Acesso().solicitar()
-    assert len(caixa) == 2
-
-
-@pytest.mark.parametrize("falha,mensagem", [
-    (smtplib.SMTPAuthenticationError(535, b"segredo"), "recusou o login"),
-    (UnicodeEncodeError("ascii", "segredo", 0, 1, "x"), "recusou o login"),
-    (TimeoutError("segredo"), "Não foi possível enviar"),
+@pytest.mark.parametrize("instante,esperado", [
+    (59, "287082"), (1111111109, "081804"), (1111111111, "050471"),
+    (1234567890, "005924"), (2000000000, "279037"), (20000000000, "353130"),
 ])
-def test_falha_de_envio_nao_cria_codigo(relogio, monkeypatch, falha, mensagem):
-    def recusar(*args, **kwargs):
-        raise falha
-    monkeypatch.setattr(smtplib, "SMTP_SSL", recusar)
+def test_codigo_confere_com_a_rfc_6238(instante, esperado):
+    assert acesso_ia.codigo_totp(SEGREDO, instante // 30) == esperado
+
+
+def test_segredo_gerado_e_aceito_mesmo_com_espacos_e_minusculas(monkeypatch):
+    segredo = acesso_ia.gerar_segredo()
+    assert len(segredo) == 16 and segredo != acesso_ia.gerar_segredo()
+    monkeypatch.setenv("AI_ACCESS_SECRET", " ".join((segredo[:4], segredo[4:])).lower())
+    assert acesso_ia._segredo() == base64.b32decode(segredo)
+
+
+@pytest.mark.parametrize("valor", ["", "curto", "ABCD", "senha-com-traço!", "11111111111111111"])
+def test_segredo_ausente_ou_invalido_nao_libera(monkeypatch, valor):
+    monkeypatch.setenv("AI_ACCESS_SECRET", valor)
+    assert not acesso_ia.acesso_configurado()
+    with pytest.raises(ErroAcesso, match="configurado"):
+        Acesso().validar("000000")
+
+
+def test_libera_por_20_minutos(relogio):
+    acesso, atual = Acesso(), codigo(relogio)
+    assert not acesso.liberado()
+    acesso.validar(f"{atual[:3]} {atual[3:]}")
+    assert acesso.liberado() and acesso.segundos_restantes() == 1200
+    relogio.agora += 1200
+    assert not acesso.liberado() and acesso.segundos_restantes() == 0
+
+
+@pytest.mark.parametrize("segundos,aceito", [(-300, True), (30, True), (-330, False), (60, False)])
+def test_prazo_do_codigo(relogio, segundos, aceito):
     acesso = Acesso()
-    with pytest.raises(ErroAcesso) as erro:
-        acesso.solicitar()
-    assert mensagem in str(erro.value) and "segredo" not in str(erro.value)
-    assert not acesso.codigo
+    if aceito:
+        acesso.validar(codigo(relogio, segundos))
+    else:
+        with pytest.raises(ErroAcesso, match="expirado"):
+            acesso.validar(codigo(relogio, segundos))
+    assert acesso.liberado() is aceito
+
+
+def test_mesmo_codigo_serve_para_a_turma(relogio):
+    for _ in range(40):
+        Acesso().validar(codigo(relogio))
+
+
+@pytest.mark.parametrize("digitado", ["", "çççççç", "12345", "1234567"])
+def test_codigo_malformado_e_recusado(digitado):
+    with pytest.raises(ErroAcesso, match="incorreto"):
+        Acesso().validar(digitado)
+
+
+def test_sessao_bloqueia_apos_5_erros_e_volta_em_10_minutos(relogio):
+    acesso = Acesso()
+    errar(acesso, 5)
+    with pytest.raises(ErroAcesso, match="Muitas"):
+        acesso.validar(codigo(relogio))
+    Acesso().validar(codigo(relogio))  # as outras sessões seguem
+    relogio.agora += 600
+    acesso.validar(codigo(relogio))
+
+
+def test_novas_sessoes_nao_burlam_o_limite_total(relogio):
+    for _ in range(20):
+        errar(Acesso(), 1)
+    with pytest.raises(ErroAcesso, match="Muitas"):
+        Acesso().validar(codigo(relogio))
 
 
 @pytest.fixture
@@ -152,29 +128,24 @@ def app(monkeypatch):
     return app, chamadas
 
 
-def clicar(app, rotulo):
-    next(b for b in app.button if b.label == rotulo).click().run()
+def informar(app, valor):
+    next(t for t in app.text_input if "6 dígitos" in t.label).set_value(valor)
+    next(b for b in app.button if b.label == "Validar").click().run()
 
 
-def test_tela_pede_o_codigo_antes_de_chamar_a_ia(app, caixa):
+def test_tela_pede_o_codigo_antes_de_chamar_a_ia(app, relogio):
     app, chamadas = app
-    clicar(app, "Solicitar código de acesso")
-    assert len(caixa) == 1 and not chamadas
-    codigo = app.session_state["acesso_ia"].codigo
-    campo = lambda: next(t for t in app.text_input if "4 dígitos" in t.label)
-    campo().set_value("abcd")
-    clicar(app, "Validar")
+    informar(app, "abcdef")
     assert any("incorreto" in e.value for e in app.error) and not chamadas
-    campo().set_value(codigo)
-    clicar(app, "Validar")
+    informar(app, codigo(relogio))
     assert len(chamadas) == 3 and any("liberado por mais" in c.value for c in app.caption)
     assert not app.exception
 
 
-def test_tela_sem_smtp_segue_no_json(app, monkeypatch):
+def test_tela_sem_segredo_segue_no_json(app, monkeypatch):
     app, chamadas = app
-    monkeypatch.delenv("SMTP_USER")
+    monkeypatch.delenv("AI_ACCESS_SECRET")
     app.run()
     assert any("não está configurado" in i.value for i in app.info)
-    assert not any(b.label == "Solicitar código de acesso" for b in app.button)
+    assert not any("6 dígitos" in t.label for t in app.text_input)
     assert not chamadas and not app.exception

@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import streamlit as st
 
 from core import f4p_engine as f4p
-from core.ai_access import Acesso, ErroAcesso, envio_configurado
+from core.ai_access import Acesso, ErroAcesso, acesso_configurado
 from core.ai_evaluator import aplicar_avaliacoes, avaliar_segmentos, provedor_configurado
 from core.f4p_engine import pct
 from core.repository import (
@@ -496,28 +496,20 @@ def modo_aluno(id_cenario: str, dados: f4p.Cenario, tipo: str, respostas: dict) 
 
 
 def bloco_acesso(acesso: Acesso) -> None:
-    """Pedido e validação do código que libera a IA nesta sessão."""
+    """Validação do código que libera a IA nesta sessão."""
     with st.container(border=True):
         st.markdown("**A avaliação por IA precisa de autorização.** Até lá, vale o valor do JSON.")
-        if not envio_configurado():
+        if not acesso_configurado():
             st.info(
-                "O envio de códigos por e-mail não está configurado neste servidor. "
+                "O código de acesso não está configurado neste servidor. "
                 "O simulador continua funcionando no modo determinístico (JSON)."
             )
             return
-        st.write(
-            "1. Solicite o código: ele vai para o e-mail do responsável, que decide se o repassa. "
-            "Vale por 20 minutos."
-        )
-        if st.button("Solicitar código de acesso"):
-            try:
-                with st.spinner("Enviando..."):
-                    acesso.solicitar()
-                st.success("Código enviado ao responsável.")
-            except ErroAcesso as erro:
-                st.error(str(erro))
         with st.form("codigo_ia", border=False):
-            digitado = st.text_input("2. Digite o código de 4 dígitos", max_chars=4)
+            digitado = st.text_input(
+                "Digite o código de 6 dígitos", max_chars=7,
+                help="Peça o código ao professor. Ele libera a IA por 20 minutos nesta sessão.",
+            )
             validar = st.form_submit_button("Validar", type="primary")
         if validar:
             try:

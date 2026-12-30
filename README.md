@@ -38,7 +38,7 @@ O `Dockerfile.vercel` publica o app a cada push na `main`. Online, cada visitant
 
 O script roda os testes, faz commit de **todas** as mudanças da pasta e envia ao GitHub, o que dispara o deploy. Se um teste falhar, nada é enviado. Antes de rodar, confira com `git status` se não há cenários com dados da turma em `scenarios/`: o que for enviado fica visível para quem tem acesso ao repositório.
 
-Configure `GEMINI_API_KEY` ou `OPENAI_API_KEY`, `SMTP_USER` e `SMTP_APP_PASSWORD` no painel da plataforma de hospedagem (no Vercel, em Settings > Environment Variables) e faça um novo deploy. Nunca escreva chaves ou senhas no código.
+Configure `GEMINI_API_KEY` ou `OPENAI_API_KEY`, e também `AI_ACCESS_SECRET`, no painel da plataforma de hospedagem (no Vercel, em Settings > Environment Variables) e faça um novo deploy. Nunca escreva chaves ou senhas no código.
 
 ## Roteiro de aula
 
@@ -78,13 +78,19 @@ A chave pode ser `GEMINI_API_KEY` ou `OPENAI_API_KEY`; se houver as duas, vale a
 
 ### Código de acesso
 
-Para conter o gasto, a IA só é chamada depois de uma autorização. **Solicitar código de acesso** envia um código de 4 dígitos para `AI_APPROVER_EMAIL`, e o responsável o repassa a quem pediu. O código vale 20 minutos e serve uma vez; validado, libera a IA por 20 minutos naquela sessão.
+Para conter o gasto, a IA só é chamada depois de uma autorização. O professor lê um código de 6 dígitos no Google Authenticator (ou outro aplicativo TOTP) e o informa à turma. Validado, ele libera a IA por 20 minutos naquela sessão.
 
-- `SMTP_USER`: conta do Gmail que envia o e-mail.
-- `SMTP_APP_PASSWORD`: [senha de app](https://myaccount.google.com/apppasswords) dessa conta, que exige verificação em duas etapas. Não é a senha da conta.
-- Sem essas variáveis, o app avisa e segue com o valor do JSON.
+Configure uma vez:
 
-Há no máximo um envio a cada 120 segundos, somando todos os visitantes, e o código é bloqueado após 5 erros. Tudo fica na memória do servidor: recarregar a página ou reiniciar o servidor exige um novo código, e, se a hospedagem abrir mais de uma instância, cada uma conta o seu próprio intervalo.
+1. Gere o segredo com `python -m core.ai_access`.
+2. No Google Authenticator, toque em **+** e em **Inserir chave de configuração**. Digite um nome, o segredo e escolha **Com base no tempo**.
+3. Ponha o mesmo segredo em `AI_ACCESS_SECRET`, no `.env` ou no painel da hospedagem.
+
+Quem tem o segredo gera códigos: não o compartilhe nem o escreva no código. Se vazar, gere outro e repita os passos.
+
+O código muda a cada 30 segundos, mas é aceito por cerca de 5 minutos, para a turma toda digitar. São 5 erros por sessão e 20 no total a cada 10 minutos; depois disso é preciso esperar. Tudo fica na memória do servidor: recarregar a página ou reiniciar o servidor exige um novo código.
+
+Sem `AI_ACCESS_SECRET`, o app avisa e segue com o valor do JSON.
 
 Sem chave, ou se a IA falhar, o app avisa e usa o `dentro_publico_alvo` do JSON. Desligue e ligue o botão para tentar de novo. Para incluir outro provedor compatível com Chat Completions, acrescente uma linha em `PROVEDORES`, em `core/ai_evaluator.py`.
 
