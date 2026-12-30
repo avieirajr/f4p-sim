@@ -58,7 +58,10 @@ def enviar_codigo(codigo: str) -> None:
     # Sem o contexto, o smtplib não valida o certificado do servidor.
     contexto = ssl.create_default_context()
     with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=15, context=contexto) as servidor:
-        servidor.login(usuario, senha)
+        # Sem login(): após uma recusa ele tenta outro método, o Gmail desconecta e a causa se perde.
+        servidor.ehlo()
+        servidor.user, servidor.password = usuario, senha
+        servidor.auth("PLAIN", servidor.auth_plain)
         servidor.send_message(mensagem)
 
 
