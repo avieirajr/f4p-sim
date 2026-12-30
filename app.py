@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 import streamlit as st
 
 from core import f4p_engine as f4p
+from core.ai_evaluator import aplicar_avaliacoes, avaliar_segmentos
 from core.f4p_engine import pct
 from core.repository import (
     PASTA_PADRAO, ErroCenario, Repositorio, exportar, gerar_id, ler_importacao,
@@ -126,7 +127,7 @@ def trocar_cenario(novo: str) -> None:
     """Define o cenário ativo e descarta o estado transitório do anterior."""
     anterior = st.session_state.get("cenario_ativo_id")
     if anterior and anterior != novo:
-        for chave in ("pos", "revelado", "filtro_segmento", "filtro_classe", "tipo"):
+        for chave in ("pos", "revelado", "filtro_segmento", "filtro_classe", "tipo", "ia", "avaliacoes"):
             st.session_state.pop(f"{chave}_{anterior}", None)
     st.session_state["cenario_ativo_id"] = novo
 
@@ -493,10 +494,53 @@ def modo_aluno(id_cenario: str, dados: f4p.Cenario, tipo: str, respostas: dict) 
             st.rerun()
 
 
+def avaliacoes_por_ia(id_cenario: str, dados: f4p.Cenario) -> dict[str, dict]:
+    """Botão da avaliação por IA; devolve as avaliações por segmento, ou vazio se desligado."""
+    ligado = st.toggle(
+        "Avaliar Público-Alvo com IA (baseado no Contexto Estratégico)", key=f"ia_{id_cenario}",
+        help="Envia o contexto, os segmentos e as narrativas ao provedor de IA configurado. "
+        "A aderência continua calculada pelas notas.",
+    )
+    chave = f"avaliacoes_{id_cenario}"
+    if not ligado:
+        st.session_state.pop(chave, None)  # religar tenta de novo o que falhou
+        return {}
+    if chave not in st.session_state or st.session_state[chave][0] != dados:
+        with st.spinner("Avaliando o público-alvo..."):
+            st.session_state[chave] = (dados, avaliar_segmentos(dados))
+    avaliacoes = st.session_state[chave][1]
+    if falhas := [nome for nome, a in avaliacoes.items() if a["origem"] == "json"]:
+        motivos = " ".join(sorted({avaliacoes[nome]["motivo"] for nome in falhas}))
+        st.warning(
+            f"Modo determinístico (JSON) usado em: {md(', '.join(falhas))}. {md(motivos)}"
+        )
+    return avaliacoes
+
+
+def texto_avaliacao(avaliacao: dict, no_json: bool, resposta: dict | None) -> str:
+    """Evidência, justificativa e divergências da avaliação de um segmento, em Markdown."""
+    if avaliacao["origem"] == "json":
+        return "**Público-alvo:** valor do JSON (modo determinístico)."
+    dentro = avaliacao["dentro_publico_alvo"]
+    linhas = [
+        f"**Avaliação da IA:** {f4p.lado(dentro)} do Público-Alvo "
+        f"(confiança {avaliacao['confianca'].replace('media', 'média')})",
+        f"**Evidência no contexto:** {md(avaliacao['evidencia_no_contexto'])}",
+        f"**Justificativa:** {md(avaliacao['justificativa_didatica'])}",
+    ]
+    if resposta and resposta["dentro_publico_alvo"] != dentro:
+        linhas.append(f"⚠️ **A IA diverge do aluno**, que marcou {f4p.lado(not dentro)}.")
+    if no_json != dentro:
+        linhas.append(f"⚠️ **A IA diverge do JSON**, que define {f4p.lado(no_json)}.")
+    return "\n\n".join(linhas)
+
+
 def modo_revelacao(
     id_cenario: str, dados: f4p.Cenario, tipo: str, posicionamento: f4p.Posicionamento
 ) -> None:
-    comparacoes = f4p.comparar(dados, tipo, posicionamento)
+    avaliacoes = avaliacoes_por_ia(id_cenario, dados)
+    avaliado = aplicar_avaliacoes(dados, avaliacoes)
+    comparacoes = f4p.comparar(avaliado, tipo, posicionamento)
     respondidas = [c for c in comparacoes if c.resposta]
     acertos = sum(c.acertou for c in respondidas)
     colunas = st.columns(3)
@@ -534,24 +578,41 @@ def modo_revelacao(
     if botoes[0].button("Voltar ao Modo Aluno", width="stretch"):
         st.session_state[f"revelado_{id_cenario}"] = False
         st.rerun()
+    resumo = f4p.resumo_sessao(avaliado, posicionamento)
+    if avaliacoes:
+        resumo += "\n## Público-alvo avaliado com IA\n" + "".join(
+            f"\n### {nome}\n\n"
+            f"{texto_avaliacao(a, dados['segmentos'][nome]['dentro_publico_alvo'], posicionamento[f4p.SEGMENTOS].get(nome))}\n"
+            for nome, a in avaliacoes.items()
+        )
     botoes[1].download_button(
-        "Baixar resumo da sessão (.md)", f4p.resumo_sessao(dados, posicionamento),
+        "Baixar resumo da sessão (.md)", resumo,
         file_name=f"resumo-{id_cenario}.md", mime="text/markdown", width="stretch",
     )
 
     st.subheader("Item a item")
-    for c in comparacoes:
+    # Mesma ordem de comparacoes: por card, a dos cards; por segmento, o próprio rótulo.
+    segmentos = (
+        [c["segmento"] for c in dados["cartoes_f4p"]] if tipo == f4p.CARTOES
+        else [c.gabarito.rotulo for c in comparacoes]
+    )
+    for c, segmento in zip(comparacoes, segmentos):
         p = c.gabarito
         texto = (
             f"**{md(p.rotulo)}**: {f4p.lado(p.dentro_publico_alvo)} + {md(p.aderencia)} "
             f"→ *{p.recomendacao}*"
         )
+        extra = ""
+        if segmento in avaliacoes:
+            no_json = dados["segmentos"][segmento]["dentro_publico_alvo"]
+            extra = "\n\n" + texto_avaliacao(avaliacoes[segmento], no_json, c.resposta)
         if c.resposta is None:
-            st.info(f"Sem resposta. {texto}")
+            st.info(f"Sem resposta. {texto}{extra}")
         elif c.acertou:
-            st.success(f"✓ Acerto. {texto}")
+            st.success(f"✓ Acerto. {texto}{extra}")
         else:
-            st.warning(f"✗ Divergência. {texto}\n\n" + "\n".join(f"- {md(e)}" for e in c.explicacoes))
+            motivos = "\n".join(f"- {md(e)}" for e in c.explicacoes)
+            st.warning(f"✗ Divergência. {texto}\n\n{motivos}{extra}")
 
 
 def aba_matriz(id_cenario: str, dados: f4p.Cenario) -> None:

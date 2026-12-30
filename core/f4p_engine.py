@@ -193,7 +193,7 @@ def comparar(cenario: Cenario, tipo: str, posicionamento: Posicionamento) -> lis
             explicacoes.append(_explicar_aderencia(certo, tipo))
         if resposta and resposta["dentro_publico_alvo"] != certo.dentro_publico_alvo:
             explicacoes.append(
-                f"O cenário define este segmento como {lado(certo.dentro_publico_alvo)} do Público-Alvo."
+                f"O gabarito posiciona este segmento como {lado(certo.dentro_publico_alvo)} do Público-Alvo."
             )
         comparacoes.append(Comparacao(certo, resposta, tuple(explicacoes)))
     return comparacoes

@@ -52,6 +52,22 @@ O cenário escolhido na aba 1 vale para todas as abas e fica no endereço da pá
 
 Para testar: exporte `seguradora`, importe o arquivo baixado com outro nome e confira se os cards e o posicionamento voltaram. Para ver os erros, mude uma nota para 9 no arquivo e importe de novo.
 
+## Avaliação do público-alvo com IA (opcional)
+
+Na aba 4, depois de revelar a matriz, ligue **Avaliar Público-Alvo com IA**. A IA decide só o eixo Dentro/Fora, a partir do contexto estratégico, e mostra a evidência e a justificativa. A aderência continua calculada pelas notas. Enquanto o botão estiver ligado, o gabarito, os acertos e o resumo usam a avaliação da IA.
+
+Defina a chave de um provedor antes de iniciar o app:
+
+```bash
+export GEMINI_API_KEY="..."      # ou OPENAI_API_KEY; se houver as duas, vale a do Gemini
+export IA_MODELO="..."           # opcional: troca o modelo padrão
+streamlit run app.py
+```
+
+Sem chave, ou se a IA falhar, o app avisa e usa o `dentro_publico_alvo` do JSON. Desligue e ligue o botão para tentar de novo. Para incluir outro provedor compatível com Chat Completions, acrescente uma linha em `PROVEDORES`, em `core/ai_evaluator.py`.
+
+O contexto, as descrições e as narrativas são enviados ao provedor: não use dados pessoais. Na versão online, qualquer visitante gasta a cota da chave configurada; defina um limite de gastos no provedor antes de ativá-la.
+
 ## Regras de cálculo
 
 - **Classes:** 4 e 5 Fit, 3 Neutro, 1 e 2 Unfit.
