@@ -101,7 +101,13 @@ class Acesso:
             enviar_codigo(codigo)
         except (OSError, ValueError) as erro:  # SMTPException é um OSError
             logging.getLogger(__name__).warning("Falha no SMTP: %s", type(erro).__name__)
-            raise ErroAcesso("Não foi possível enviar o e-mail. Tente de novo em 2 minutos.") from erro
+            motivo = "Não foi possível enviar o e-mail."
+            if isinstance(erro, (smtplib.SMTPAuthenticationError, UnicodeError)):
+                motivo = (
+                    "O Gmail recusou o login. Confira SMTP_USER e SMTP_APP_PASSWORD, que deve ser "
+                    "uma senha de app de 16 letras, não a senha da conta."
+                )
+            raise ErroAcesso(f"{motivo} Tente de novo em 2 minutos.") from erro
         self.codigo, self.codigo_expira, self.tentativas = codigo, time() + VALIDADE, 0
 
     def validar(self, digitado: str) -> None:

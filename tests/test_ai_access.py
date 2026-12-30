@@ -116,14 +116,20 @@ def test_intervalo_de_envio_vale_para_todas_as_sessoes(pedido, relogio, caixa):
     assert len(caixa) == 2
 
 
-def test_falha_de_envio_nao_cria_codigo(relogio, monkeypatch):
+@pytest.mark.parametrize("falha,mensagem", [
+    (smtplib.SMTPAuthenticationError(535, b"segredo"), "recusou o login"),
+    (UnicodeEncodeError("ascii", "segredo", 0, 1, "x"), "recusou o login"),
+    (TimeoutError("segredo"), "Não foi possível enviar"),
+])
+def test_falha_de_envio_nao_cria_codigo(relogio, monkeypatch, falha, mensagem):
     def recusar(*args, **kwargs):
-        raise smtplib.SMTPAuthenticationError(535, b"segredo")
+        raise falha
     monkeypatch.setattr(smtplib, "SMTP_SSL", recusar)
     acesso = Acesso()
     with pytest.raises(ErroAcesso) as erro:
         acesso.solicitar()
-    assert "segredo" not in str(erro.value) and not acesso.codigo
+    assert mensagem in str(erro.value) and "segredo" not in str(erro.value)
+    assert not acesso.codigo
 
 
 @pytest.fixture
