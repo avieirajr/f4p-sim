@@ -55,17 +55,17 @@ def provedor(monkeypatch):
 
 
 def test_resposta_valida_e_cache(provedor):
-    argumentos = (["Fato"], "Vida", "Descrição", ["Narrativa"])
+    argumentos = (["Fato"], "Vida", "Descrição")
     assert ia.avaliar_publico_alvo_por_ia(*argumentos) == BOA
     assert ia.avaliar_publico_alvo_por_ia(*argumentos) == BOA
     assert len(provedor.pedidos) == 1
     enviado = json.loads(provedor.pedidos[0].data)["messages"][1]["content"]
-    assert all(t in enviado for t in ("Fato", "Vida", "Descrição", "Narrativa"))
+    assert all(t in enviado for t in ("Fato", "Vida", "Descrição"))
 
 
-def test_notas_nao_sao_enviadas(provedor, dados):
+def test_notas_e_narrativas_nao_sao_enviadas(provedor, dados):
     for cartao in dados["cartoes_f4p"]:
-        cartao.update(nota=5, justificativa="JUSTIFICATIVA-DA-NOTA")
+        cartao.update(nota=5, justificativa="TEXTO-DO-CARD", narrativa="TEXTO-DO-CARD")
     ia.avaliar_segmentos(dados)
     for cartao in dados["cartoes_f4p"]:
         cartao["nota"] = 1
@@ -74,7 +74,7 @@ def test_notas_nao_sao_enviadas(provedor, dados):
     for pedido in provedor.pedidos:
         sistema, usuario = json.loads(pedido.data)["messages"]
         assert sistema["content"] == ia.SYSTEM_PROMPT_F4P
-        assert "JUSTIFICATIVA-DA-NOTA" not in usuario["content"]
+        assert "TEXTO-DO-CARD" not in usuario["content"]
 
 
 def test_segmento_devolvido_e_o_avaliado(provedor, dados):
@@ -85,7 +85,7 @@ def test_troca_de_provedor_e_modelo(provedor, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY")
     monkeypatch.setenv("OPENAI_API_KEY", "outra")
     monkeypatch.setenv("IA_MODELO", "modelo-x")
-    ia.avaliar_publico_alvo_por_ia(["F"], "S", "D", [])
+    ia.avaliar_publico_alvo_por_ia(["F"], "S", "D")
     pedido = provedor.pedidos[0]
     assert "api.openai.com" in pedido.full_url
     assert pedido.get_header("Authorization") == "Bearer outra"

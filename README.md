@@ -76,7 +76,7 @@ streamlit run app.py
 
 Sem chave, ou se a IA falhar, o app avisa e usa o `dentro_publico_alvo` do JSON. Desligue e ligue o botão para tentar de novo. Para incluir outro provedor compatível com Chat Completions, acrescente uma linha em `PROVEDORES`, em `core/ai_evaluator.py`.
 
-O contexto, as descrições e as narrativas são enviados ao provedor: não use dados pessoais. Na versão online, qualquer visitante gasta a cota da chave configurada; defina um limite de gastos no provedor antes de ativá-la.
+O contexto e as descrições dos segmentos são enviados ao provedor: não use dados pessoais. Notas, justificativas e narrativas dos cards não são enviadas. Na versão online, qualquer visitante gasta a cota da chave configurada; defina um limite de gastos no provedor antes de ativá-la.
 
 ## Regras de cálculo
 

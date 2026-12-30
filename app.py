@@ -498,7 +498,7 @@ def avaliacoes_por_ia(id_cenario: str, dados: f4p.Cenario) -> dict[str, dict]:
     """Botão da avaliação por IA; devolve as avaliações por segmento, ou vazio se desligado."""
     ligado = st.toggle(
         "Avaliar Público-Alvo com IA (baseado no Contexto Estratégico)", key=f"ia_{id_cenario}",
-        help="Envia o contexto, os segmentos e as narrativas ao provedor de IA configurado. "
+        help="Envia o contexto e a descrição dos segmentos ao provedor de IA configurado. "
         "A aderência continua calculada pelas notas.",
     )
     chave = f"avaliacoes_{id_cenario}"
